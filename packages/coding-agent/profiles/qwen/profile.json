@@ -1,0 +1,13 @@
+{
+	"description": "Qwen Code compatible: QWEN.md with @imports, ~/.qwen skills and settings.json MCP servers",
+	"contextFiles": ["QWEN.md"],
+	"globalContextDirs": ["~/.qwen"],
+	"contextImports": true,
+	"compat": {
+		"skills": ["~/.qwen/skills", "{project}/.qwen/skills"],
+		"mcp": [
+			{ "file": "{project}/.qwen/settings.json", "format": "gemini" },
+			{ "file": "~/.qwen/settings.json", "format": "gemini" }
+		]
+	}
+}

@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import lockfile from "proper-lockfile";
-import { CONFIG_DIR_NAME } from "../config.ts";
+import { CONFIG_DIR_NAME, getAgentDir } from "../config.ts";
+import { hasProjectCompatResources } from "../szmelc/compat-config.ts";
 import { canonicalizePath, pathsEqual, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 
@@ -197,6 +198,10 @@ export function hasTrustRequiringProjectResources(cwd: string): boolean {
 
 	const configDir = join(currentDir, CONFIG_DIR_NAME);
 	if (TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES.some((entry) => existsSync(join(configDir, entry)))) {
+		return true;
+	}
+	// Foreign project files the active profile reads (.claude/skills, .mcp.json, ...): an MCP entry runs a command.
+	if (hasProjectCompatResources(currentDir, getAgentDir())) {
 		return true;
 	}
 

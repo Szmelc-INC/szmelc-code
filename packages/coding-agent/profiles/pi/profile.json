@@ -1,0 +1,9 @@
+{
+	"description": "pi compatible: reads ~/.pi/agent context, skills, prompts and MCP servers without writing to them",
+	"globalContextDirs": ["~/.pi/agent"],
+	"compat": {
+		"skills": ["~/.pi/agent/skills", "{project}/.pi/skills"],
+		"prompts": ["~/.pi/agent/prompts", "{project}/.pi/prompts"],
+		"mcp": [{ "file": "{project}/.pi/mcp.json" }, { "file": "~/.pi/agent/mcp.json" }]
+	}
+}

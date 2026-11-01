@@ -1,0 +1,15 @@
+{
+	"description": "opencode compatible: AGENTS.md (CLAUDE.md fallback), opencode commands, skills and MCP servers",
+	"contextFiles": ["AGENTS.md", "CLAUDE.md"],
+	"globalContextDirs": ["~/.config/opencode"],
+	"compat": {
+		"skills": ["~/.config/opencode/skill", "{project}/.opencode/skill"],
+		"prompts": ["~/.config/opencode/command", "{project}/.opencode/command"],
+		"mcp": [
+			{ "file": "{project}/opencode.jsonc", "format": "opencode" },
+			{ "file": "{project}/opencode.json", "format": "opencode" },
+			{ "file": "~/.config/opencode/opencode.jsonc", "format": "opencode" },
+			{ "file": "~/.config/opencode/opencode.json", "format": "opencode" }
+		]
+	}
+}

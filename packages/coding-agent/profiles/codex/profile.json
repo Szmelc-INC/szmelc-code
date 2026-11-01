@@ -1,0 +1,13 @@
+{
+	"description": "Codex compatible: AGENTS.md, ~/.codex skills and prompts, config.toml MCP servers",
+	"contextFiles": ["AGENTS.override.md", "AGENTS.md"],
+	"globalContextDirs": ["~/.codex"],
+	"compat": {
+		"skills": ["~/.codex/skills", "{project}/.codex/skills"],
+		"prompts": ["~/.codex/prompts"],
+		"mcp": [
+			{ "file": "{project}/.codex/config.toml", "format": "codex" },
+			{ "file": "~/.codex/config.toml", "format": "codex" }
+		]
+	}
+}
