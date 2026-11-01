@@ -6,6 +6,7 @@ import llamaExtension from "./llama/index.ts";
 import localModelsExtension from "./local-models/index.ts";
 import mcpExtension from "./mcp/index.ts";
 import profilesExtension from "./profiles/index.ts";
+import subagentsExtension from "./subagents/index.ts";
 import toolSearchExtension from "./tool-search/index.ts";
 
 export const builtInExtensions: InlineExtension[] = [
@@ -19,4 +20,5 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "profiles", factory: profilesExtension, builtin: true },
 	{ name: "compat", factory: compatExtension, builtin: true },
 	{ name: "claude-code", factory: claudeCodeExtension, builtin: true },
+	{ name: "subagents", factory: subagentsExtension, builtin: true },
 ];

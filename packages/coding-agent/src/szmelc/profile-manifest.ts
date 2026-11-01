@@ -32,6 +32,8 @@ export interface ProfileManifest {
 	permissions?: Record<string, unknown>;
 	/** Hooks in Claude Code's format, keyed by event name. */
 	hooks?: Record<string, unknown>;
+	/** Which agents the subagent tool offers: `profiles`, `external` harness CLIs and `custom` commands. */
+	subagents?: Record<string, unknown>;
 }
 
 export const PROFILE_MANIFEST_FILE = "profile.json";
@@ -89,6 +91,7 @@ function parseManifest(raw: Record<string, unknown>, path: string): ProfileManif
 			case "compat":
 			case "permissions":
 			case "hooks":
+			case "subagents":
 				if (isRecord(value)) manifest[key] = value;
 				else invalid.push(key);
 				break;
