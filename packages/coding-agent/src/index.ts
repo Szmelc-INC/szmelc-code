@@ -4,6 +4,7 @@ export { type Args, parseArgs } from "./cli/args.ts";
 
 // Config paths
 export {
+	APP_TITLE,
 	CONFIG_DIR_NAME,
 	getAgentDir,
 	getDocsPath,
