@@ -23,6 +23,10 @@ export interface CompatConfig {
 	skills: string[];
 	prompts: string[];
 	mcp: CompatMcpSource[];
+	/** Claude Code settings files (permissions, hooks), lowest priority first: user, project, local. */
+	claudeSettings: string[];
+	/** Directories of Claude Code subagent definitions (`<name>.md`). */
+	agents: string[];
 	/** Exposure of tools from foreign servers, unless a server's own config says otherwise. Default: direct. */
 	mcpExposure: McpExposure;
 }
@@ -79,6 +83,8 @@ export function readCompatConfig(agentDir: string): CompatConfig {
 		skills: strings("skills"),
 		prompts: strings("prompts"),
 		mcp,
+		claudeSettings: strings("claudeSettings"),
+		agents: strings("agents"),
 		mcpExposure: typeof exposure === "string" && EXPOSURES.includes(exposure) ? (exposure as McpExposure) : "direct",
 	};
 }
@@ -126,7 +132,13 @@ export function getProjectRoots(cwd: string): string[] {
  */
 export function hasProjectCompatResources(cwd: string, agentDir: string): boolean {
 	const config = readCompatConfig(agentDir);
-	const entries = [...config.skills, ...config.prompts, ...config.mcp.map((source) => source.file)];
+	const entries = [
+		...config.skills,
+		...config.prompts,
+		...config.mcp.map((source) => source.file),
+		...config.claudeSettings,
+		...config.agents,
+	];
 	return resolveCompatPaths(
 		entries.filter((entry) => entry.startsWith(PROJECT_PREFIX)),
 		cwd,

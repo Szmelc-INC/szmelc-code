@@ -28,6 +28,10 @@ export interface ProfileManifest {
 	env?: Record<string, string>;
 	/** Foreign-harness compatibility settings, read by the compat extension. */
 	compat?: Record<string, unknown>;
+	/** Permission rules in Claude Code's format (allow, ask, deny, defaultMode). */
+	permissions?: Record<string, unknown>;
+	/** Hooks in Claude Code's format, keyed by event name. */
+	hooks?: Record<string, unknown>;
 }
 
 export const PROFILE_MANIFEST_FILE = "profile.json";
@@ -83,7 +87,9 @@ function parseManifest(raw: Record<string, unknown>, path: string): ProfileManif
 				} else invalid.push(key);
 				break;
 			case "compat":
-				if (isRecord(value)) manifest.compat = value;
+			case "permissions":
+			case "hooks":
+				if (isRecord(value)) manifest[key] = value;
 				else invalid.push(key);
 				break;
 			default:
