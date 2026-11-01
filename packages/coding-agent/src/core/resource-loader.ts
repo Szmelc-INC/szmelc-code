@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { detectCapabilities, getTerminalColorMode, type TerminalColorMode } from "@earendil-works/pi-tui";
 import chalk from "chalk";
 import { APP_NAME, CONFIG_DIR_NAME } from "../config.ts";
@@ -8,6 +8,8 @@ import type { ResourceDiagnostic } from "./diagnostics.ts";
 
 export type { ResourceCollision, ResourceDiagnostic } from "./diagnostics.ts";
 
+import { expandContextImports } from "../szmelc/context-imports.ts";
+import { type ContextFilePolicy, getContextFilePolicy } from "../szmelc/profile-manifest.ts";
 import { canonicalizePath, isLocalPath, isPathWithin, pathsEqual, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { createEventBus, type EventBus } from "./event-bus.ts";
@@ -209,52 +211,56 @@ function resolvePromptInput(input: string | undefined, description: string): str
 	return input;
 }
 
-function loadContextFileFromDir(dir: string): { path: string; content: string } | null {
-	const candidates = ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD"];
-	for (const filename of candidates) {
+function loadContextFilesFromDir(dir: string, policy: ContextFilePolicy): Array<{ path: string; content: string }> {
+	const contextFiles: Array<{ path: string; content: string }> = [];
+	for (const filename of policy.files) {
 		const filePath = join(dir, filename);
 		if (existsSync(filePath)) {
 			try {
 				if (!statSync(filePath).isFile()) {
 					continue;
 				}
-				return {
+				contextFiles.push({
 					path: filePath,
 					content: stripBom(readFileSync(filePath, "utf-8")),
-				};
+				});
+				if (policy.mode === "first") {
+					break;
+				}
 			} catch (error) {
 				console.error(chalk.yellow(`Warning: Could not read ${filePath}: ${error}`));
 			}
 		}
 	}
-	return null;
+	return contextFiles;
 }
 
 /**
- * The main repo's context file that a nested linked worktree's own copy shadows: both
+ * The main repo's context files that a nested linked worktree's own copies shadow: both
  * occupy the same logical repository scope, so loading both applies that context twice. Returns
- * undefined when nothing is shadowed, leaving normal ancestor inheritance alone.
+ * nothing when nothing is shadowed, leaving normal ancestor inheritance alone.
  *
  * Returned canonicalized (realpath), because `git worktree add` writes the `.git`
  * file's `gitdir:` target in realpath form while cwd may still be symlinked
  * (macOS `/tmp` -> `/private/tmp`).
  */
-function findShadowedContextFile(cwd: string): string | undefined {
+function findShadowedContextFiles(cwd: string, policy: ContextFilePolicy): string[] {
 	const gitPaths = findGitPaths(cwd);
-	if (!gitPaths) return undefined;
+	if (!gitPaths) return [];
 	const commonGitDir = canonicalizePath(gitPaths.commonGitDir);
 	const worktreeRoot = canonicalizePath(gitPaths.repoDir);
 	const mainRepoRoot = dirname(commonGitDir);
 	// False for an ordinary repo, where the two are the same dir, and for a sibling
 	// worktree (`git worktree add ../feat`), whose main repo is not an ancestor.
-	if (!isPathWithin(mainRepoRoot, worktreeRoot) || pathsEqual(worktreeRoot, mainRepoRoot)) return undefined;
+	if (!isPathWithin(mainRepoRoot, worktreeRoot) || pathsEqual(worktreeRoot, mainRepoRoot)) return [];
 	// dirname of the common git dir is the main worktree root only when that dir is
 	// itself checked out from the same repo. In a bare layout (`proj/.bare` +
 	// `proj/main`) it is just the directory holding `.bare`, which tracks nothing; a
 	// submodule's gitdir has no `commondir`, so it lands under `.git/modules`.
-	if (!pathsEqual(canonicalizePath(join(mainRepoRoot, ".git")), commonGitDir)) return undefined;
-	const worktreeContextFile = loadContextFileFromDir(worktreeRoot);
-	return worktreeContextFile ? join(mainRepoRoot, basename(worktreeContextFile.path)) : undefined;
+	if (!pathsEqual(canonicalizePath(join(mainRepoRoot, ".git")), commonGitDir)) return [];
+	return loadContextFilesFromDir(worktreeRoot, policy).map((file) =>
+		join(mainRepoRoot, relative(worktreeRoot, file.path)),
+	);
 }
 
 export function loadProjectContextFiles(options: {
@@ -263,42 +269,61 @@ export function loadProjectContextFiles(options: {
 }): Array<{ path: string; content: string }> {
 	const resolvedCwd = resolvePath(options.cwd);
 	const resolvedAgentDir = resolvePath(options.agentDir);
+	// The active profile decides which file names count as context files (AGENTS.md, CLAUDE.md, GEMINI.md, ...).
+	const policy = getContextFilePolicy(resolvedAgentDir);
 
-	const contextFiles: Array<{ path: string; content: string }> = [];
+	const globalContextFiles: Array<{ path: string; content: string }> = [];
 	const seenPaths = new Set<string>();
 
-	const globalContext = loadContextFileFromDir(resolvedAgentDir);
-	if (globalContext) {
-		contextFiles.push(globalContext);
-		seenPaths.add(globalContext.path);
+	for (const dir of [resolvedAgentDir, ...policy.globalDirs]) {
+		for (const contextFile of loadContextFilesFromDir(dir, policy)) {
+			if (!seenPaths.has(contextFile.path)) {
+				globalContextFiles.push(contextFile);
+				seenPaths.add(contextFile.path);
+			}
+		}
 	}
 
 	const ancestorContextFiles: Array<{ path: string; content: string }> = [];
 
-	const shadowedContextFile = findShadowedContextFile(resolvedCwd);
+	const shadowedContextFiles = findShadowedContextFiles(resolvedCwd, policy);
 	let currentDir = resolvedCwd;
 
 	while (true) {
-		const contextFile = loadContextFileFromDir(currentDir);
 		// Compare the directory's real path, not the file's: a worktree AGENTS.md that
 		// symlinks to the main repo's file resolves to the shadowed path itself.
-		const isShadowed =
-			shadowedContextFile !== undefined &&
-			contextFile !== null &&
-			pathsEqual(join(canonicalizePath(currentDir), basename(contextFile.path)), shadowedContextFile);
-		if (contextFile && !isShadowed && !seenPaths.has(contextFile.path)) {
-			ancestorContextFiles.unshift(contextFile);
+		const dirContextFiles = loadContextFilesFromDir(currentDir, policy).filter((contextFile) => {
+			const canonicalPath = join(canonicalizePath(currentDir), relative(currentDir, contextFile.path));
+			const isShadowed = shadowedContextFiles.some((shadowed) => pathsEqual(canonicalPath, shadowed));
+			return !isShadowed && !seenPaths.has(contextFile.path);
+		});
+		for (const contextFile of dirContextFiles) {
 			seenPaths.add(contextFile.path);
 		}
+		ancestorContextFiles.unshift(...dirContextFiles);
 
 		const parentDir = dirname(currentDir);
 		if (parentDir === currentDir) break;
 		currentDir = parentDir;
 	}
 
-	contextFiles.push(...ancestorContextFiles);
-
-	return contextFiles;
+	if (!policy.imports) {
+		return [...globalContextFiles, ...ancestorContextFiles];
+	}
+	// The user's own global files may import anything; a project file only files from its repository
+	// (or, outside a repository, from its own directory tree).
+	const repoDir = findGitPaths(resolvedCwd)?.repoDir;
+	return [
+		...expandContextImports(globalContextFiles, () => undefined, seenPaths),
+		...expandContextImports(
+			ancestorContextFiles,
+			(contextFile) => {
+				const fileDir = dirname(contextFile.path);
+				return repoDir !== undefined && isPathWithin(repoDir, fileDir) ? repoDir : fileDir;
+			},
+			seenPaths,
+		),
+	];
 }
 
 export interface DefaultResourceLoaderOptions {
