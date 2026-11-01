@@ -1,0 +1,183 @@
+# szmelc code
+
+Prywatny harness AI do pracy z kodem, zbudowany jako fork [pi](https://github.com/earendil-works/pi) (licencja MIT, zachowana w `LICENSE`). Komenda: `szmelc`, konfiguracja: `~/.szmelc/`.
+
+Najważniejsze różnice względem pi:
+
+- **Profile.** Każdy profil to osobny, kompletny katalog agenta: ustawienia, modele, klucze, MCP, sesje, rozszerzenia, skille, prompty, motywy i pliki kontekstu. Przełączasz je flagą, komendą CLI albo `/profile` w sesji.
+- **Lokalne modele bez konfiguracji.** Ollama, LM Studio i vLLM są wykrywane automatycznie. Modele bez natywnego tool-callingu dostają narzędzia przez prompt.
+- **Zgodność z Claude Code jako profil `cc`.** Obejmuje `CLAUDE.md` z `@importami`, skille, komendy, MCP, uprawnienia, hooki i agentów z `~/.claude` oraz `.claude/`.
+- **Inne harnessy jako profile.** Gotowe są `codex`, `gemini`, `qwen`, `opencode` i `pi`. Każdy czyta pliki „swojego” narzędzia, ale ma własne ustawienia i sesje.
+- **Sub-agenci.** Narzędzie `subagent` deleguje zadanie do drugiego szmelca, innego profilu albo zewnętrznego CLI (codex, gemini, opencode…).
+
+Kod Claude Code nie był używany. Zgodność z CC opiera się wyłącznie na publicznej dokumentacji i formatach plików.
+
+## Instalacja (ze źródeł)
+
+```bash
+cd ~/Projects-5/SZMELC-CODE                     # główny checkout
+git merge worktree-szmelc-code                  # albo: git checkout worktree-szmelc-code
+npm install --ignore-scripts
+npm run hydrate:model-data
+ln -s "$PWD/bin/szmelc" ~/.local/bin/szmelc
+szmelc --version
+```
+
+`bin/szmelc` uruchamia TypeScript bezpośrednio przez Node ≥ 22.19 i nie wymaga budowania. Działa też przez dowiązanie symboliczne.
+
+Stary folder `~/.szmelc` (Final-Szmelc-Commander) przeniesiono do `~/.szmelc-commander`, a jego alias nazywa się teraz `szmelc-commander`. W już otwartych terminalach stary alias `szmelc` działa do `source ~/.zshrc`.
+
+## Profile
+
+```bash
+szmelc profile                     # lista profili i szablonów
+szmelc profile show cc             # katalog, pliki kontekstu, compat
+szmelc profile use cc              # profil domyślny dla nowych procesów
+szmelc -P codex                    # jednorazowo inny profil (= --profile codex)
+szmelc profile new praca --from cc # kopia profilu (bez sesji) albo z szablonu
+szmelc profile rm praca --yes      # usuwa profil razem z sesjami
+szmelc profile path                # katalog aktywnego profilu
+```
+
+W sesji `/profile` otwiera listę profili. `/profile cc` przełącza na wskazany profil, a `/profile use cc` dodatkowo zapisuje go jako domyślny. Przełączenie kończy bieżący proces i uruchamia nowy z `--profile cc` w tym samym terminalu i katalogu. Każdy profil ma własne sesje, więc zaczynasz nową rozmowę. Podpowiedź „To resume this session” zawiera `--profile`.
+
+**Kolejność wyboru profilu:**
+
+1. `SZMELC_CODING_AGENT_DIR`: konkretny katalog; profile są wtedy pomijane.
+2. `--profile` / `-P` albo `SZMELC_PROFILE`.
+3. Profil zapisany przez `szmelc profile use` (plik `~/.szmelc/active-profile`).
+4. `default`.
+
+**Szablony** (`packages/coding-agent/profiles/`): `default`, `cc`, `codex`, `gemini`, `qwen`, `opencode`, `pi`. Brakujący profil o nazwie szablonu tworzy się przy pierwszym użyciu. `SZMELC_CONFIG_HOME` zmienia `~/.szmelc`, co przydaje się w testach.
+
+**Wspólne dla wszystkich profili** zostają tylko projektowe `.szmelc/` (ustawienia projektu) oraz standardowe `~/.agents/skills` i `.agents/skills`.
+
+### `profile.json`
+
+| Pole | Znaczenie |
+|---|---|
+| `description` | Opis widoczny w `szmelc profile` i `/profile`. |
+| `contextFiles` | Nazwy plików kontekstu sprawdzane w każdym katalogu (np. `["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"]`). Domyślnie jak w pi: `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.md`. |
+| `contextFileMode` | `first`: pierwszy istniejący plik w katalogu (domyślnie). `all`: wszystkie. |
+| `globalContextDirs` | Dodatkowe katalogi z globalnym kontekstem, np. `["~/.claude"]`. |
+| `contextImports` | `true` włącza `@ścieżka` w plikach kontekstu (styl CC, do 5 poziomów). |
+| `env` | Zmienne środowiskowe ustawiane, jeśli sam ich nie ustawiłeś. Procesy potomne innego profilu ich nie dziedziczą. |
+| `compat` | Pliki innych harnessów: `skills`, `prompts`, `mcp`, `claudeSettings`, `agents`, `mcpExposure`. |
+| `permissions`, `hooks` | Uprawnienia i hooki w formacie Claude Code, niezależnie od `compat`. |
+| `subagents` | Agenci dostępni dla narzędzia `subagent` (patrz niżej). |
+
+Ścieżka `{project}/x` wskazuje najbliższy katalog z `x`, licząc od cwd w górę do korzenia repozytorium. Nigdy nie jest nim katalog domowy. Takie projektowe pliki ładują się tylko w zaufanych projektach, bo np. wpis w `.mcp.json` uruchamia polecenie.
+
+## Lokalne modele
+
+Wbudowane rozszerzenie `local-models` rejestruje trzech providerów:
+
+| Provider | Adres | Zmienna |
+|---|---|---|
+| `ollama` | `127.0.0.1:11434` | `OLLAMA_HOST` |
+| `lmstudio` | `127.0.0.1:1234` | `LMSTUDIO_BASE_URL` |
+| `vllm` | `127.0.0.1:8000` | `VLLM_BASE_URL` |
+
+Katalogi modeli są czytane przy starcie (najwyżej 1 s, tylko loopback). Dzięki temu `szmelc --model ollama/qwen3.8:27b` działa od pierwszego uruchomienia, także z `--offline`. Lista: `szmelc --list-models ollama`.
+
+Jak Ollama trafia do szmelca:
+
+- **Capabilities.** Pola z `/api/tags` decydują o myśleniu (`reasoning_effort`, `none` je wyłącza), obrazkach i narzędziach. Modele embedding i „decision” są pomijane.
+- **Kontekst.** szmelc bierze kontekst, z którym model jest faktycznie załadowany (`/api/ps`). Jeśli model nie jest załadowany, używa ostatnio widzianej wartości albo `min(treningowy, OLLAMA_CONTEXT_LENGTH albo 32768)`. Powód: Ollama po cichu obcina najstarsze tokeny ponad załadowany kontekst. Wartość jest odświeżana po każdym przebiegu. Poniżej 16k szmelc ostrzega; wtedy ustaw serwerowi np. `OLLAMA_CONTEXT_LENGTH=65536`.
+- **Modele bez tool-callingu** (np. Bielik, dolphin-mixtral). Schematy narzędzi trafiają do promptu, a bloki `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` z odpowiedzi stają się wywołaniami narzędzi. Działa to, ale jakość zależy od modelu.
+
+Profil `default` startuje z `ollama/qwen3.8:27b` i motywem `szmelc`. Telemetria instalacji jest domyślnie wyłączona. Self-update przez npm i komunikat o nowej wersji pi są wyłączone, bo dotyczyłyby upstreamowego pi. Aktualizacja szmelca: `git pull` w checkoucie.
+
+## Profil `cc`: zgodność z Claude Code
+
+```bash
+szmelc -P cc
+```
+
+**Kontekst.** Ładowane są `~/.claude/CLAUDE.md` oraz `CLAUDE.md`, `.claude/CLAUDE.md` i `CLAUDE.local.md` z cwd i katalogów nadrzędnych, razem z `@importami`. Import z pliku projektowego nie wyjdzie poza repozytorium, więc obcy `CLAUDE.md` nie wciągnie `@~/.ssh/id_rsa`. Globalne pliki użytkownika mogą importować dowolną ścieżkę.
+
+**Skille i komendy.** Skille: `~/.claude/skills`, `.claude/skills`. Komendy: `~/.claude/commands/*.md` i `.claude/commands/*.md` jako `/nazwa`, z `$ARGUMENTS`, `$1`… Wykonywanie `!bash` w komendach nie jest obsługiwane.
+
+**MCP.** Kolejność pierwszeństwa jak w CC: `~/.claude.json` → `projects[<cwd>]` (local), potem `.mcp.json` (project), potem `~/.claude.json` → `mcpServers` (user). Działa `${VAR}` i `${VAR:-domyślna}`. Serwery SSE są pomijane. Narzędzia trafiają do modelu bezpośrednio (`compat.mcpExposure`, domyślnie `direct`).
+
+**Uprawnienia.** Źródła: `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` i `permissions` z `profile.json`.
+
+Składnia reguł:
+
+| Reguła | Co obejmuje |
+|---|---|
+| `Bash(npm test:*)` | Prefiks polecenia. |
+| `Bash(git * main)` | Glob. |
+| `Read(~/.ssh/**)`, `Edit(src/**)` | Ścieżki w składni gitignore: `//` to ścieżka absolutna, `~/` katalog domowy, `/` katalog projektu, reszta liczy się od cwd. |
+| `mcp__github`, `mcp__github__get_issue` | Cały serwer MCP albo jedno jego narzędzie. |
+| `WebFetch(domain:x)` | Domena. |
+
+Rozstrzyganie:
+
+- `deny` ma pierwszeństwo przed `ask`, a `ask` przed `allow`.
+- Polecenie złożone (`a && b | c`) przechodzi tylko wtedy, gdy każda część ma regułę `allow`. Do odmowy wystarczy, że jedna część pasuje do `deny`.
+
+Tryby: `default`, `acceptEdits`, `plan` (tylko odczyt) i `bypassPermissions` (reguły `deny` nadal działają). Tryb `auto` z CC mapuje się na `acceptEdits`, bo szmelc nie ma klasyfikatora. Tryb ustawiasz przez `defaultMode`, `--permission-mode`, `SZMELC_PERMISSION_MODE` albo `/permissions <tryb>`.
+
+Pytanie o zgodę daje cztery odpowiedzi:
+
+1. Tak, jednorazowo.
+2. Tak, na tę sesję.
+3. Tak, zawsze w tym projekcie. Reguła trafia do `permissions.local.json` w profilu, nigdy do plików CC.
+4. Nie, z instrukcją dla modelu.
+
+Bez UI (`-p`) wywołanie bez reguły jest odrzucane, a komunikat podaje regułę, która by je dopuściła. Profile bez ustawień uprawnień działają jak pi i niczego nie blokują.
+
+**Hooki** (`type: "command"`, JSON na stdin, `CLAUDE_PROJECT_DIR`):
+
+| Hook | Co może zrobić |
+|---|---|
+| `PreToolUse` | `exit 2` blokuje. `permissionDecision` daje allow/deny/ask. `updatedInput` zmienia wejście narzędzia. |
+| `PostToolUse` | Feedback trafia do wyniku narzędzia. |
+| `UserPromptSubmit` | Blokuje prompt albo dodaje kontekst. |
+| `SessionStart` | Dodaje kontekst do pierwszego promptu. |
+| `Stop` | Każe kontynuować, najwyżej 5 razy z rzędu. |
+| `PreCompact`, `SessionEnd`, `Notification` | Uruchamiane bez wpływu na przebieg. |
+
+Nazwy i wejścia narzędzi są mapowane: `read`→`Read`, `edit`→`Edit`/`MultiEdit`, `bash`→`Bash` (timeout w ms), `find`→`Glob`, `subagent`→`Task`. `/hooks` pokazuje aktywne hooki.
+
+**Agenci.** `~/.claude/agents/*.md` i `.claude/agents/*.md` (patrz „Sub-agenci”).
+
+**Czego brakuje:**
+
+- pluginów CC (`~/.claude/plugins`),
+- hooków typu `prompt`,
+- statusline,
+- narzędzi WebFetch/WebSearch/TodoWrite,
+- aliasów modeli `sonnet`/`opus`/`haiku`: agenci dziedziczą model sesji.
+
+## Pozostałe profile harnessów
+
+| Profil | Kontekst | Skille / komendy | MCP |
+|---|---|---|---|
+| `codex` | `AGENTS.override.md`, `AGENTS.md`, `~/.codex` | `~/.codex/skills`, `~/.codex/prompts` | `~/.codex/config.toml` i projektowy `.codex/config.toml` (`enabled_tools` → widoczne narzędzia) |
+| `gemini` | `GEMINI.md` z `@importami`, `~/.gemini` | `~/.gemini/skills` | `settings.json` (`httpUrl`; SSE pomijane) |
+| `qwen` | `QWEN.md` z `@importami`, `~/.qwen` | `~/.qwen/skills` | `settings.json` |
+| `opencode` | `AGENTS.md` (zapasowo `CLAUDE.md`), `~/.config/opencode` | `skill/`, `command/` | `opencode.json(c)` (`local`/`remote`) |
+| `pi` | `~/.pi/agent` (tylko odczyt) | skille i prompty pi | `mcp.json` pi |
+
+## Sub-agenci
+
+Narzędzie `subagent` przyjmuje `description`, `prompt` i `subagent_type`, czyli to samo wejście co `Task` w CC.
+
+Dostępni agenci:
+
+- `general-purpose`: dziecko szmelca z bieżącym profilem i modelem.
+- Agenci `.md` w formacie CC: `name`, `description`, `tools`, `model` we frontmatterze, a treść pliku dołączana jest do promptu systemowego. Szukani w `<profil>/agents/`, `.szmelc/agents/` i `compat.agents`. Projektowi agenci wymagają zaufania.
+- `profile:<nazwa>`: każdy inny profil jako agent. Wyłączasz przez `"subagents": {"profiles": false}`.
+- Zewnętrzne CLI, tylko po włączeniu (opt-in, bo większość korzysta z płatnych planów): `"subagents": {"external": ["codex", "gemini", "opencode"]}` albo `"*"`. Obsługiwane: `claude -p`, `codex exec`, `gemini -p`, `qwen -p`, `opencode run`, `pi -p`, `droid exec`, `copilot -p`, `grok -p`, `agy -p`, `jcode run`.
+- Własne polecenia: `"subagents": {"custom": {"moj": {"description": "...", "command": ["./agent.sh", "{prompt}"]}}}`.
+
+Zagnieżdżanie jest ograniczone do dwóch poziomów (`SZMELC_SUBAGENT_DEPTH`).
+
+## Rozwój
+
+- Kod forka: `packages/coding-agent/src/szmelc/` oraz rozszerzenia `src/extensions/{profiles,compat,local-models,claude-code,subagents}/`. Szablony: `packages/coding-agent/profiles/`.
+- Testy: `./test.sh`, z izolowanym HOME. Pojedynczy plik: `node node_modules/vitest/dist/cli.js --run test/szmelc-profiles.test.ts` w `packages/coding-agent`. Test `#2791` wymaga zbudowanego `dist` (`npm run build`).
+- Sprawdzenie: `npm run check`.
+- Aktualizacja z upstreamu pi: `git fetch origin && git rebase origin/main` na gałęzi szmelca. Zmiany w rdzeniu pi są celowo małe: `config.ts`, `main.ts`, `resource-loader.ts`, `trust-manager.ts` i branding.

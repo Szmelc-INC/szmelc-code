@@ -310,7 +310,7 @@ function printConfigCommandHelp(): void {
   ${CONFIG_COMMAND_USAGE}
 
 Open the resource configuration TUI to enable or disable package resources.
-Without -l, starts in global settings (~/${CONFIG_DIR_NAME}/agent/settings.json).
+Without -l, starts in the active profile's settings (settings.json in "${APP_NAME} profile path").
 Press Tab in the TUI to switch between global and project-local modes.
 
 Options:
