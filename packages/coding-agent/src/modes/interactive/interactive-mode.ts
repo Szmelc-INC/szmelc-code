@@ -59,10 +59,13 @@ import {
 	APP_TITLE,
 	CONFIG_DIR_NAME,
 	detectInstallChange,
+	ENV_AGENT_DIR,
+	getActiveProfile,
 	getAgentDir,
 	getAuthPath,
 	getDebugLogPath,
 	getDocsPath,
+	IS_REBRANDED_BUILD,
 	VERSION,
 } from "../../config.ts";
 import { type AgentSession, type AgentSessionEvent, parseSkillBlock } from "../../core/agent-session.ts";
@@ -347,6 +350,10 @@ export function formatResumeCommand(sessionManager: SessionManager): string | un
 	if (!sessionFile || !fs.existsSync(sessionFile)) return undefined;
 
 	const args = [APP_NAME];
+	// Sessions live in the profile directory, so resuming must select the same profile.
+	if (!process.env[ENV_AGENT_DIR]) {
+		args.push("--profile", quoteIfNeeded(getActiveProfile().name));
+	}
 	if (!sessionManager.usesDefaultSessionDir()) {
 		args.push("--session-dir", quoteIfNeeded(sessionManager.getSessionDir()));
 	}
@@ -1180,12 +1187,14 @@ export class InteractiveMode {
 				.finally(() => clearTimeout(timeout));
 		}
 
-		// Start version check asynchronously
-		checkForNewPiVersion(this.version).then((newRelease) => {
-			if (newRelease) {
-				this.showNewVersionNotification(newRelease);
-			}
-		});
+		// Start version check asynchronously. pi.dev only announces upstream releases.
+		if (!IS_REBRANDED_BUILD) {
+			checkForNewPiVersion(this.version).then((newRelease) => {
+				if (newRelease) {
+					this.showNewVersionNotification(newRelease);
+				}
+			});
+		}
 
 		// Start package update check asynchronously
 		this.checkForPackageUpdates()

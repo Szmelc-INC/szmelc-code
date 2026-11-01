@@ -480,6 +480,11 @@ export function getExamplesPath(): string {
 	return resolve(join(getPackageDir(), "examples"));
 }
 
+/** Get path to the bundled profile templates directory (profiles/<name>/) */
+export function getProfileTemplatesDir(): string {
+	return resolve(join(getPackageDir(), "profiles"));
+}
+
 /** Get path to CHANGELOG.md */
 export function getChangelogPath(): string {
 	return resolve(join(getPackageDir(), "CHANGELOG.md"));
@@ -605,10 +610,21 @@ export const APP_NAME: string = piConfigName || "pi";
 export const APP_TITLE: string = piConfigName ? APP_NAME : "π";
 export const CONFIG_DIR_NAME: string = pkg.piConfig?.configDir || ".pi";
 export const VERSION: string = pkg.version || "0.0.0";
+/** True for a rebranded build (piConfig.name), which pi.dev's release feed and npm self-update do not serve. */
+export const IS_REBRANDED_BUILD: boolean = piConfigName !== undefined;
+
+// e.g., PI or SZMELC; environment variable names cannot contain "-".
+const ENV_PREFIX = APP_NAME.toUpperCase().replace(/[^A-Z0-9]/g, "_");
 
 // e.g., PI_CODING_AGENT_DIR or TAU_CODING_AGENT_DIR
-export const ENV_AGENT_DIR = `${APP_NAME.toUpperCase()}_CODING_AGENT_DIR`;
-export const ENV_SESSION_DIR = `${APP_NAME.toUpperCase()}_CODING_AGENT_SESSION_DIR`;
+export const ENV_AGENT_DIR = `${ENV_PREFIX}_CODING_AGENT_DIR`;
+export const ENV_SESSION_DIR = `${ENV_PREFIX}_CODING_AGENT_SESSION_DIR`;
+/** Selects the profile for this process; `--profile` sets it. */
+export const ENV_PROFILE = `${ENV_PREFIX}_PROFILE`;
+/** Overrides the home config directory (~/.pi or ~/.szmelc). */
+export const ENV_HOME = `${ENV_PREFIX}_CONFIG_HOME`;
+/** Comma-separated environment variables the active profile's `env` set, so a child can drop them. */
+export const ENV_PROFILE_ENV_KEYS = `${ENV_PREFIX}_PROFILE_ENV_KEYS`;
 
 export function expandTildePath(path: string): string {
 	return normalizePath(path);
@@ -623,16 +639,105 @@ export function getShareViewerUrl(gistId: string): string {
 }
 
 // =============================================================================
-// User Config Paths (~/.pi/agent/*)
+// Profiles (~/.szmelc/profiles/<name>/)
 // =============================================================================
 
-/** Get the agent config directory (e.g., ~/.pi/agent/) */
+// Each profile is a complete, independent agent directory: settings, models, auth,
+// MCP servers, sessions, extensions, skills, prompts, themes and context files.
+
+export const DEFAULT_PROFILE_NAME = "default";
+
+// No path separators or "..": profile names become directory names.
+const PROFILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/** Where the active profile's name came from. */
+export type ProfileSource = "env" | "active" | "default";
+
+/** The profile a process runs with. */
+export interface ActiveProfile {
+	name: string;
+	dir: string;
+	source: ProfileSource;
+}
+
+/** Whether a name is usable as a profile directory name. */
+export function isValidProfileName(name: string): boolean {
+	return PROFILE_NAME_PATTERN.test(name);
+}
+
+/** Get the home config directory (e.g., ~/.szmelc/) that holds profiles */
+export function getConfigHome(): string {
+	const envDir = process.env[ENV_HOME];
+	return envDir ? expandTildePath(envDir) : join(homedir(), CONFIG_DIR_NAME);
+}
+
+/** Get the directory holding all profiles */
+export function getProfilesDir(): string {
+	return join(getConfigHome(), "profiles");
+}
+
+/** Get one profile's agent directory */
+export function getProfileDir(name: string): string {
+	return join(getProfilesDir(), name);
+}
+
+/** Get the file that stores the saved active profile name */
+export function getActiveProfileFilePath(): string {
+	return join(getConfigHome(), "active-profile");
+}
+
+/** Read the saved active profile name; undefined when none is saved or the saved name is invalid. */
+export function readActiveProfileName(): string | undefined {
+	let name: string;
+	try {
+		name = readFileSync(getActiveProfileFilePath(), "utf-8").trim();
+	} catch {
+		return undefined;
+	}
+	return isValidProfileName(name) ? name : undefined;
+}
+
+let activeProfileCache: { key: string; profile: ActiveProfile } | undefined;
+
+/**
+ * Resolve the profile this process runs with: the profile environment variable (set by --profile),
+ * then the saved active profile, then "default". The result is cached so saving another active
+ * profile from a different process never moves a running one to another directory.
+ */
+export function getActiveProfile(): ActiveProfile {
+	const requested = process.env[ENV_PROFILE]?.trim() ?? "";
+	const key = `${requested}\0${getConfigHome()}`;
+	if (activeProfileCache?.key !== key) {
+		activeProfileCache = { key, profile: resolveActiveProfile(requested) };
+	}
+	return activeProfileCache.profile;
+}
+
+function resolveActiveProfile(requested: string): ActiveProfile {
+	if (requested) {
+		if (!isValidProfileName(requested)) {
+			throw new Error(`Invalid profile name "${requested}" (from --profile or ${ENV_PROFILE}).`);
+		}
+		return { name: requested, dir: getProfileDir(requested), source: "env" };
+	}
+	const saved = readActiveProfileName();
+	if (saved) {
+		return { name: saved, dir: getProfileDir(saved), source: "active" };
+	}
+	return { name: DEFAULT_PROFILE_NAME, dir: getProfileDir(DEFAULT_PROFILE_NAME), source: "default" };
+}
+
+// =============================================================================
+// User Config Paths (~/.szmelc/profiles/<name>/*)
+// =============================================================================
+
+/** Get the agent config directory: the explicit agent-dir variable, else the active profile's directory */
 export function getAgentDir(): string {
 	const envDir = process.env[ENV_AGENT_DIR];
 	if (envDir) {
 		return expandTildePath(envDir);
 	}
-	return join(homedir(), CONFIG_DIR_NAME, "agent");
+	return getActiveProfile().dir;
 }
 
 /** Get path to user's custom themes directory */

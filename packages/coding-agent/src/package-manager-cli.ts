@@ -24,6 +24,7 @@ import {
 	getPackageDir,
 	getSelfUpdateCommand,
 	getSelfUpdateUnavailableInstruction,
+	IS_REBRANDED_BUILD,
 	makeConfiguredSelfUpdateCommand,
 	PACKAGE_NAME,
 	type SelfUpdateCommand,
@@ -1106,6 +1107,13 @@ export async function handlePackageCommand(
 					}
 				}
 				if (updateTargetIncludesSelf(target)) {
+					// npm and pi.dev only know upstream pi; "updating" a fork would replace it.
+					if (IS_REBRANDED_BUILD) {
+						console.error(chalk.red(`${APP_NAME} is a pi fork and cannot self-update from npm.`));
+						console.error(chalk.dim(`Update the source checkout instead: git -C ${getPackageDir()} pull`));
+						process.exitCode = 1;
+						return true;
+					}
 					const configuredSelfUpdateArgv = getConfiguredSelfUpdateArgv(
 						settingsManager.getGlobalSettings().selfUpdateCommand,
 					);

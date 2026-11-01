@@ -1,15 +1,22 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { APP_NAME } from "../src/config.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { APP_NAME, ENV_AGENT_DIR, ENV_PROFILE } from "../src/config.ts";
 import type { SessionManager } from "../src/core/session-manager.ts";
 import { formatResumeCommand } from "../src/modes/interactive/interactive-mode.ts";
 
 const tempDirs: string[] = [];
 const originalStdoutIsTTY = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
 
+beforeEach(() => {
+	// Sessions live in the profile directory, so the command names the active profile.
+	vi.stubEnv(ENV_PROFILE, "work");
+	vi.stubEnv(ENV_AGENT_DIR, undefined);
+});
+
 afterEach(() => {
+	vi.unstubAllEnvs();
 	if (originalStdoutIsTTY) {
 		Object.defineProperty(process.stdout, "isTTY", originalStdoutIsTTY);
 	} else {
@@ -55,7 +62,7 @@ describe("formatResumeCommand", () => {
 		const sessionFile = createTempFile();
 		const sessionManager = createSessionManager({ sessionFile, sessionId: "test-session" });
 
-		expect(formatResumeCommand(sessionManager)).toBe(`${APP_NAME} --session test-session`);
+		expect(formatResumeCommand(sessionManager)).toBe(`${APP_NAME} --profile work --session test-session`);
 	});
 
 	it("includes unquoted safe session dirs for non-default session dirs", () => {
@@ -69,7 +76,7 @@ describe("formatResumeCommand", () => {
 		});
 
 		expect(formatResumeCommand(sessionManager)).toBe(
-			`${APP_NAME} --session-dir /tmp/custom-pi-sessions --session test-session`,
+			`${APP_NAME} --profile work --session-dir /tmp/custom-pi-sessions --session test-session`,
 		);
 	});
 
@@ -84,7 +91,7 @@ describe("formatResumeCommand", () => {
 		});
 
 		expect(formatResumeCommand(sessionManager)).toBe(
-			`${APP_NAME} --session-dir '/tmp/custom pi sessions' --session test-session`,
+			`${APP_NAME} --profile work --session-dir '/tmp/custom pi sessions' --session test-session`,
 		);
 	});
 
@@ -99,8 +106,17 @@ describe("formatResumeCommand", () => {
 		});
 
 		expect(formatResumeCommand(sessionManager)).toBe(
-			`${APP_NAME} --session-dir '/tmp/custom pi'\\''s sessions' --session test-session`,
+			`${APP_NAME} --profile work --session-dir '/tmp/custom pi'\\''s sessions' --session test-session`,
 		);
+	});
+
+	it("omits the profile when an explicit agent directory bypasses profiles", () => {
+		setStdoutIsTTY(true);
+		vi.stubEnv(ENV_AGENT_DIR, "/tmp/pi-agent");
+		const sessionFile = createTempFile();
+		const sessionManager = createSessionManager({ sessionFile, sessionId: "test-session" });
+
+		expect(formatResumeCommand(sessionManager)).toBe(`${APP_NAME} --session test-session`);
 	});
 
 	it("returns undefined when stdout is not a TTY", () => {

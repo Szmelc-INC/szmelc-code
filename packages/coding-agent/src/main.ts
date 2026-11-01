@@ -68,6 +68,8 @@ import { InteractiveMode, runPrintMode, runRpcMode } from "./modes/index.ts";
 import { initTheme, setThemeJsonValidator, stopThemeWatcher } from "./modes/interactive/theme/theme.ts";
 import { validateThemeJson } from "./modes/interactive/theme/theme-schema.ts";
 import { cleanupManagedInstall, handleConfigCommand, handlePackageCommand } from "./package-manager-cli.ts";
+import { runProfileCommand } from "./szmelc/profile-cli.ts";
+import { activateProfile, applyProfileFlag } from "./szmelc/profiles.ts";
 import { isLocalPath, normalizePath, resolvePath } from "./utils/paths.ts";
 import { cleanupWindowsSelfUpdateQuarantine } from "./utils/windows-self-update.ts";
 
@@ -571,8 +573,23 @@ export interface MainOptions {
 	extensionFactories?: InlineExtension[];
 }
 
-export async function main(args: string[], options?: MainOptions) {
+export async function main(rawArgs: string[], options?: MainOptions) {
 	resetTimings();
+	// Select the profile before anything resolves the agent directory: every path below depends on it.
+	let args: string[];
+	try {
+		args = applyProfileFlag(rawArgs);
+		if (args[0] !== "profile") {
+			activateProfile();
+		}
+	} catch (error) {
+		console.error(chalk.red(`Error: ${error instanceof Error ? error.message : String(error)}`));
+		process.exit(1);
+	}
+	if (args[0] === "profile") {
+		process.exitCode = runProfileCommand(args.slice(1));
+		return;
+	}
 	// Commands and startup selectors can load user-authored themes before runtime creation.
 	setThemeJsonValidator(validateThemeJson);
 	const extensionFactories = [...builtInExtensions, ...(options?.extensionFactories ?? [])];
