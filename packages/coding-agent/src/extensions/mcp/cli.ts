@@ -39,7 +39,7 @@ const HELP = `${chalk.bold("Usage:")}
   ${APP_NAME} mcp logout <server> [-l]
 
 Configure and check MCP servers and sign in to OAuth servers without starting a session.
-Reads ~/${CONFIG_DIR_NAME}/agent/mcp.json and, in trusted projects, ${CONFIG_DIR_NAME}/mcp.json.
+Reads mcp.json in the active profile ("${APP_NAME} profile path") and, in trusted projects, ${CONFIG_DIR_NAME}/mcp.json.
 
 Commands:
   add <server>            Add or replace a server in mcp.json
