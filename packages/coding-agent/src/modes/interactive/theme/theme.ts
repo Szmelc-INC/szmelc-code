@@ -383,9 +383,11 @@ function getBuiltinThemes(): Record<string, ThemeJson> {
 		const themesDir = getThemesDir();
 		const darkPath = path.join(themesDir, "dark.json");
 		const lightPath = path.join(themesDir, "light.json");
+		const szmelcPath = path.join(themesDir, "szmelc.json");
 		BUILTIN_THEMES = {
 			dark: JSON.parse(stripBom(fs.readFileSync(darkPath, "utf-8"))) as ThemeJson,
 			light: JSON.parse(stripBom(fs.readFileSync(lightPath, "utf-8"))) as ThemeJson,
+			szmelc: JSON.parse(stripBom(fs.readFileSync(szmelcPath, "utf-8"))) as ThemeJson,
 		};
 	}
 	return BUILTIN_THEMES;
