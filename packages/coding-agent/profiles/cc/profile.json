@@ -7,6 +7,7 @@
 	"compat": {
 		"skills": ["~/.claude/skills", "{project}/.claude/skills"],
 		"prompts": ["~/.claude/commands", "{project}/.claude/commands"],
+		"claudeSettings": ["~/.claude/settings.json", "{project}/.claude/settings.json", "{project}/.claude/settings.local.json"],
 		"mcp": [
 			{ "file": "~/.claude.json", "format": "claudeLocal" },
 			{ "file": "{project}/.mcp.json" },

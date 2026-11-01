@@ -1,4 +1,5 @@
 import type { InlineExtension } from "../core/extensions/types.ts";
+import claudeCodeExtension from "./claude-code/index.ts";
 import codemodeExtension from "./codemode/index.ts";
 import compatExtension from "./compat/index.ts";
 import llamaExtension from "./llama/index.ts";
@@ -17,4 +18,5 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "mcp", factory: mcpExtension, replaceable: true, builtin: true },
 	{ name: "profiles", factory: profilesExtension, builtin: true },
 	{ name: "compat", factory: compatExtension, builtin: true },
+	{ name: "claude-code", factory: claudeCodeExtension, builtin: true },
 ];
