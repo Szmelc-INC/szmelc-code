@@ -1,6 +1,6 @@
 # szmelc code
 
-Prywatny harness AI do pracy z kodem, zbudowany jako fork [pi](https://github.com/earendil-works/pi) (licencja MIT, zachowana w `LICENSE`). Komenda: `szmelc`, konfiguracja: `~/.szmelc/`.
+Osobisty harness AI do pracy z kodem, zbudowany jako fork [pi](https://github.com/earendil-works/pi) (licencja MIT, zachowana w `LICENSE`). Komenda: `szmelc`, konfiguracja: `~/.szmelc/`.
 
 Najważniejsze różnice względem pi:
 
@@ -15,8 +15,8 @@ Kod Claude Code nie był używany. Zgodność z CC opiera się wyłącznie na pu
 ## Instalacja (ze źródeł)
 
 ```bash
-cd ~/Projects-5/SZMELC-CODE                     # główny checkout
-git merge worktree-szmelc-code                  # albo: git checkout worktree-szmelc-code
+git clone https://github.com/sernik77/szmelc-code.git
+cd szmelc-code
 npm install --ignore-scripts
 npm run hydrate:model-data
 ln -s "$PWD/bin/szmelc" ~/.local/bin/szmelc
@@ -24,8 +24,6 @@ szmelc --version
 ```
 
 `bin/szmelc` uruchamia TypeScript bezpośrednio przez Node ≥ 22.19 i nie wymaga budowania. Działa też przez dowiązanie symboliczne.
-
-Stary folder `~/.szmelc` (Final-Szmelc-Commander) przeniesiono do `~/.szmelc-commander`, a jego alias nazywa się teraz `szmelc-commander`. W już otwartych terminalach stary alias `szmelc` działa do `source ~/.zshrc`.
 
 ## Profile
 
@@ -180,4 +178,4 @@ Zagnieżdżanie jest ograniczone do dwóch poziomów (`SZMELC_SUBAGENT_DEPTH`).
 - Kod forka: `packages/coding-agent/src/szmelc/` oraz rozszerzenia `src/extensions/{profiles,compat,local-models,claude-code,subagents}/`. Szablony: `packages/coding-agent/profiles/`.
 - Testy: `./test.sh`, z izolowanym HOME. Pojedynczy plik: `node node_modules/vitest/dist/cli.js --run test/szmelc-profiles.test.ts` w `packages/coding-agent`. Test `#2791` wymaga zbudowanego `dist` (`npm run build`).
 - Sprawdzenie: `npm run check`.
-- Aktualizacja z upstreamu pi: `git fetch origin && git rebase origin/main` na gałęzi szmelca. Zmiany w rdzeniu pi są celowo małe: `config.ts`, `main.ts`, `resource-loader.ts`, `trust-manager.ts` i branding.
+- Aktualizacja z upstreamu pi: jednorazowo `git remote add upstream https://github.com/earendil-works/pi.git`, potem `git fetch upstream && git rebase upstream/main`. Zmiany w rdzeniu pi są celowo małe: `config.ts`, `main.ts`, `resource-loader.ts`, `trust-manager.ts` i branding.
