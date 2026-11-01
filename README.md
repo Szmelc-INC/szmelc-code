@@ -1,214 +1,350 @@
 # szmelc code
 
-**A personal fork of [pi](https://github.com/earendil-works/pi)** (MIT): switchable, fully independent profiles; local models without configuration (Ollama, LM Studio, vLLM), including models without native tool calling; a Claude Code compatible profile (context files with imports, skills, commands, MCP, permissions, hooks, agents); profiles for Codex, Gemini CLI, Qwen Code, opencode and pi; and a subagent tool that can also drive other harnesses. Command: `szmelc`. Documentation (Polish): [SZMELC.md](SZMELC.md).
+A terminal coding agent built for local, self-hosted models that also speaks the configuration formats of other agent harnesses. Every configuration is a separate profile, and one flag or command switches between them.
 
-This is not the official pi repository and is not affiliated with pi's authors. The original pi README follows.
+szmelc code is a fork of [pi](https://github.com/earendil-works/pi) (MIT). It keeps pi's agent, terminal UI, sessions, extensions and SDK, and adds:
 
----
+- **Profiles.** A profile is a complete, independent agent directory: settings, models, credentials, MCP servers, sessions, extensions, skills, prompt templates, themes and context-file rules.
+- **Local models without configuration.** Ollama, LM Studio and vLLM servers are found at startup and their models appear as providers. Models without native tool calling get tools through the prompt.
+- **A Claude Code compatible profile.** The `cc` profile reads `CLAUDE.md` files with `@imports`, Claude Code skills, commands, agents and MCP servers, and enforces the permission rules and command hooks in Claude Code's `settings.json` files.
+- **Profiles for other harnesses.** `codex`, `gemini`, `qwen`, `opencode` and `pi` read the context files, skills, prompts and MCP servers of those tools.
+- **Subagents.** The `subagent` tool hands a task to a fresh szmelc process, to another profile, or to another agent CLI.
 
-<p align="center">
-  <a href="https://pi.dev">
-    <img alt="pi logo" src="https://pi.dev/logo-auto.svg" width="128">
-  </a>
-</p>
-<p align="center">
-  <a href="https://discord.com/invite/3cU7Bz4UPx"><img alt="Discord" src="https://img.shields.io/badge/discord-community-5865F2?style=flat-square&logo=discord&logoColor=white" /></a>
-  <a href="https://www.npmjs.com/package/@earendil-works/pi-coding-agent"><img alt="npm" src="https://img.shields.io/npm/v/@earendil-works/pi-coding-agent?style=flat-square" /></a>
-</p>
+The command is `szmelc`. This is a personal project, developed and tested on Linux. It is not affiliated with pi's authors or with Anthropic. A shorter guide in Polish is in [SZMELC.md](SZMELC.md).
 
-> New issues and PRs from new contributors are auto-closed by default. Maintainers review auto-closed issues daily. See [CONTRIBUTING.md](CONTRIBUTING.md).
+## Install
 
-# Pi
-
-Pi is a minimal, extensible agent harness that you can make your own.
-
-Adapt Pi to your workflows, not the other way around. Customize Pi with [extensions](packages/coding-agent/docs/extensions.md), [skills](packages/coding-agent/docs/skills.md), [prompt templates](packages/coding-agent/docs/prompt-templates.md), and [themes](packages/coding-agent/docs/themes.md). Bundle them as [Pi packages](packages/coding-agent/docs/packages.md) and share via npm or git.
-
-Pi ships with powerful defaults but skips features like sub-agents and plan mode. Ask Pi to build what you want, or install a package that does it your way.
-
-Use Pi [interactively](packages/coding-agent/docs/usage.md), automate it in [print or JSON mode](packages/coding-agent/docs/cli.md), control it over [RPC](packages/coding-agent/docs/rpc.md), or build apps with the [Pi TypeScript SDK](packages/coding-agent/docs/sdk.md). See [OpenClaw](https://github.com/OpenClaw/OpenClaw) for a real-world integration.
-
-## Getting started
-
-Install the command-line interface:
+szmelc runs from a source checkout. It needs Node.js 22.19 or newer, npm and git.
 
 ```bash
-curl -fsSL https://pi.dev/install.sh | sh
+git clone https://github.com/sernik77/szmelc-code.git
+cd szmelc-code
+npm install --ignore-scripts
+npm run hydrate:model-data
+ln -s "$PWD/bin/szmelc" ~/.local/bin/szmelc   # or any other directory on your PATH
+szmelc --version
 ```
 
-On Windows:
+- `npm run hydrate:model-data` downloads public model metadata (models.dev, OpenRouter, Vercel AI Gateway) into `packages/ai/src/providers/data/`, which git ignores. szmelc does not start without it.
+- `bin/szmelc` is a bash script that runs the TypeScript sources directly with Node. There is no build step, and the launcher resolves symlinks, so the link above works from any directory.
+- szmelc keeps pi's version number. It is based on pi's `main` branch after the 1.4.0 release, so `szmelc --version` prints 1.4.0.
 
-```shell
-powershell -c "irm https://pi.dev/install.ps1 | iex"
-```
-
-The installer pins all dependencies and updates Pi with `pi update`. Alternatively, install directly with npm, which does not pin transitive dependencies:
+To update, pull and refresh in the checkout:
 
 ```bash
-npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+git pull
+npm install --ignore-scripts
+npm run hydrate:model-data
 ```
 
-Pi requires Node.js 22.19 or newer. The macOS, Linux, and Windows installers can install it if needed. Pi does not require dependency lifecycle scripts for a normal npm installation.
+`szmelc update` does not update szmelc itself; it refuses and prints the `git pull` command. `szmelc update --extensions` and `szmelc update --models` work as in pi.
 
-Start Pi in the directory where you want it to work:
+## First run
 
 ```bash
-cd /path/to/project
-pi
+cd your-project
+szmelc                            # interactive session with the active profile
+szmelc -p "Summarize README.md"   # print mode: answer once and exit
+szmelc -P cc                      # one run with the Claude Code compatible profile
 ```
 
-For a built-in AI provider, run `/login` inside Pi to connect a subscription or API key. Then give Pi a task.
+The profile templates select `ollama/qwen3.8:27b` as the default model. If that model is not available, szmelc falls back to the first model it has credentials for. **That can be a paid cloud model** when an API key such as `OPENAI_API_KEY` or `GEMINI_API_KEY` is set in your environment. Pick your own model:
 
-See the [documentation](https://pi.dev/docs/latest) for full setup and usage instructions, or [visit pi.dev](https://pi.dev) for demos.
+- `szmelc --list-models ollama` lists the model IDs szmelc found.
+- `/model` switches models in a session. The selector can also save the choice as the profile's default.
+- Or set `defaultProvider` and `defaultModel` in the profile's `settings.json` (`szmelc profile path` prints the directory).
 
-## Run with Nix
+Cloud providers work as in pi: run `/login`, or set the API key variables that `szmelc --help` lists. Credentials are stored per profile.
+
+The built-in tools are `read`, `bash`, `edit` and `write`. `grep`, `find` and `ls` are off by default; `--tools` changes the set.
+
+## Profiles
 
 ```bash
-nix run github:earendil-works/pi/stable
+szmelc profile                       # list profiles and templates
+szmelc profile show cc               # directory, context files and compat sources
+szmelc profile use cc                # make cc the default for later runs
+szmelc -P codex                      # one run with another profile (same as --profile codex)
+szmelc profile new work --from cc    # create a profile from another profile or a template
+szmelc profile rm work --yes         # delete a profile, including its sessions
+szmelc profile path [name]           # print a profile's directory
 ```
 
-`stable` points at the latest release. Install it with `nix profile add github:earendil-works/pi/stable` and update with `nix profile upgrade pi`. Use a release tag such as `github:earendil-works/pi/v1.0.0` to pin a version, or `github:earendil-works/pi` for unreleased changes on `main`. Nix builds Pi from source.
+In a session, `/profile` opens a picker, `/profile <name>` switches, and `/profile use <name>` switches and saves the choice as the default. Switching ends the current process and starts szmelc again with `--profile <name>` in the same terminal and directory. Sessions belong to a profile, so the other profile starts a new session. The resume hint printed on exit includes `--profile`.
 
-Supports ARM64 and x86-64 on Linux and macOS. Use `nix build .` or `nix run .` to build or run your checkout.
+Profiles live in `~/.szmelc/profiles/<name>/`. szmelc picks one in this order:
 
-Nix builds are offline, so the bundled model data comes from a pi.dev model catalog revision pinned in `nix/model-catalog.json`. At runtime, Pi still overlays newer catalog data from pi.dev as usual. The Nix workflow replaces the pin on `main` when it no longer matches the checkout, for example after a provider is added or gains a new model type. To refresh it by hand:
+1. `SZMELC_CODING_AGENT_DIR`, if set: szmelc uses that directory and ignores profiles.
+2. `--profile <name>` (`-P <name>`), or `SZMELC_PROFILE`.
+3. The profile saved with `szmelc profile use` (in `~/.szmelc/active-profile`).
+4. `default`.
+
+The templates are in `packages/coding-agent/profiles/`: `default`, `cc`, `codex`, `gemini`, `qwen`, `opencode` and `pi`.
+
+- `-P` accepts an existing profile or a template name. A template is copied to `~/.szmelc/profiles/` the first time it is used, and later changes to the template do not reach that copy.
+- Any other name needs `szmelc profile new <name>` first. Without `--from`, the new profile copies the template of the same name, or `default`. With `--from <profile>`, it copies that profile without its sessions.
+
+All profiles share the project's `.szmelc/` directory (project settings and resources) and the standard skill directories `~/.agents/skills` and `.agents/skills`.
+
+### profile.json
+
+A profile's directory can hold a `profile.json` next to its `settings.json`:
+
+| Field | Meaning |
+|---|---|
+| `description` | Shown by `szmelc profile` and `/profile`. |
+| `contextFiles` | Context file names looked up in the working directory and every parent directory. Default (pi's): `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.md`. |
+| `contextFileMode` | `first` (default): the first name that exists in each directory. `all`: every name that exists. |
+| `globalContextDirs` | More directories whose context files load in every project, for example `["~/.claude"]`. The profile directory is always one of them. |
+| `contextImports` | `true` expands `@path` references in context files, up to five levels deep. Imports in project files cannot leave their repository; files in global directories can import any path. |
+| `env` | Environment variables for this profile. They do not override variables you set, and a szmelc child running another profile does not inherit them. |
+| `compat` | Files of other harnesses: `skills`, `prompts` and `agents` (directories), `mcp` (MCP config files with a `format`), `claudeSettings` (Claude Code settings files), and `mcpExposure`. |
+| `permissions`, `hooks` | Claude Code style permission rules and command hooks. They work in every profile, not only `cc`. |
+| `subagents` | Which agents the `subagent` tool offers. |
+
+`mcpExposure` sets how MCP servers from `compat.mcp` reach the model: `direct` (default), `deferred`, `codemode` or `hidden`, as described in [docs/mcp.md](packages/coding-agent/docs/mcp.md#control-tool-exposure).
+
+A path that starts with `{project}/` is looked up from the working directory upward to the git root, never in your home directory. Such project files can run commands: an `.mcp.json` entry starts a server, and a hook runs a shell command. They load only in trusted projects. In interactive mode, szmelc asks whether to trust a project that has such files. `--approve` (`-a`) trusts it for one run, `--no-approve` (`-na`) ignores its files, and `/trust` saves the decision.
+
+## Local models
+
+The built-in `local-models` extension registers three providers:
+
+| Provider | Default address | Variable |
+|---|---|---|
+| `ollama` | `http://127.0.0.1:11434` | `OLLAMA_HOST` |
+| `lmstudio` | `http://127.0.0.1:1234` | `LMSTUDIO_BASE_URL` |
+| `vllm` | `http://127.0.0.1:8000` | `VLLM_BASE_URL` |
+
+At startup, szmelc waits up to one second for these servers and reads their model lists, so `szmelc --model ollama/<model>` resolves even on the first run. A server that does not answer is skipped. The probe also runs with `--offline`, and it contacts whatever address a variable names, which need not be on the local machine.
+
+For Ollama:
+
+- The capabilities Ollama reports decide thinking, image input and tool use. Models without chat completion (embedding models) are not listed.
+- The context window is the one the model is loaded with (`/api/ps`). For a model that is not loaded, szmelc uses the last value it saw, or else the smaller of the trained context and `OLLAMA_CONTEXT_LENGTH` (32768 if unset). It does not assume more, because Ollama silently drops the oldest tokens when a prompt exceeds the loaded context.
+- szmelc re-reads the value after every run, and warns when you select a model with less than 16k tokens of context. Start the Ollama server with, for example, `OLLAMA_CONTEXT_LENGTH=65536` to give models more room.
+- Thinking levels map to Ollama's `reasoning_effort`; `off` sends `none`.
+
+Models that report no tool support in Ollama or LM Studio get the tool schemas in the system prompt. Their `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` blocks become real tool calls. This works, but the quality depends on the model.
+
+pi's llama.cpp provider is built in as well; see [docs/llama-cpp.md](packages/coding-agent/docs/llama-cpp.md).
+
+## Claude Code compatibility: the `cc` profile
+
+szmelc contains no Claude Code source code. The compatibility follows Claude Code's public documentation and file formats.
 
 ```bash
-npm run update:model-catalog-pin
+szmelc -P cc
 ```
 
-## Packages
+**Context.** `~/.claude/CLAUDE.md`, plus `CLAUDE.md`, `.claude/CLAUDE.md` and `CLAUDE.local.md` in the working directory and its parents. All of them load, with `@imports`.
 
-This monorepo contains the Pi CLI and its supporting libraries.
+**Skills, commands and agents.**
 
-| Package | Description |
-|---------|-------------|
-| **[@earendil-works/chord](packages/chord)** | Typed host runtime for hot-reloadable plugins, contracts, replicated state, and RPC over JSON links |
-| **[@earendil-works/pi-telemetry](packages/telemetry)** | Vendor-neutral telemetry contracts, reference adapter, conformance tests, and typed schemas |
-| **[@earendil-works/pi-ai](packages/ai)** | Unified multi-provider LLM API (OpenAI, Anthropic, Google, etc.) |
-| **[@earendil-works/pi-durable](packages/durable)** | Durable conversation, task, and document runtime |
-| **[@earendil-works/pi-agent-core](packages/agent)** | Agent runtime with tool calling and state management |
-| **[@earendil-works/pi-coding-agent](packages/coding-agent)** | Interactive coding agent CLI |
-| **[@earendil-works/pi-tui](packages/tui)** | Terminal UI library with differential rendering |
+- Skills come from `~/.claude/skills` and `.claude/skills`.
+- Commands in `~/.claude/commands` and `.claude/commands` become prompt templates (`/name`, with `$ARGUMENTS`, `$1`, …). `!command` lines in them are not executed.
+- Agents in `~/.claude/agents` and `.claude/agents` are offered by the `subagent` tool.
 
-For Slack/chat automation and workflows see [earendil-works/pi-chat](https://github.com/earendil-works/pi-chat).
+**MCP servers.** The order of precedence is Claude Code's:
 
-## Permissions & Containerization
+1. The current project's entry in `~/.claude.json` (local scope).
+2. The project's `.mcp.json`.
+3. `mcpServers` in `~/.claude.json` (user scope).
 
-Pi does not include a built-in permission system for restricting filesystem, process, network, or credential access. By default, it runs with the permissions of the user and process that launched it.
+`${VAR}` and `${VAR:-default}` are expanded. Stdio and streamable HTTP servers work; SSE servers are skipped with a warning.
 
-If you need stronger boundaries, containerize or sandbox Pi. See [packages/coding-agent/docs/containerization.md](packages/coding-agent/docs/containerization.md) for three patterns:
+**Permissions.** Rules come from `~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json` and the `permissions` of `profile.json`. Checks are on as soon as one of these declares `permissions`; without any, tools run without asking, as in pi.
 
-- **Gondolin extension**: keep `pi` and provider auth on the host while routing built-in tools and `!` commands into a local Linux micro-VM.
-- **Plain Docker**: run the whole `pi` process in a local container for simple isolation.
-- **OpenShell**: run the whole `pi` process in a policy-controlled sandbox.
+| Rule | Matches |
+|---|---|
+| `Bash(npm test:*)` | Commands that start with `npm test` |
+| `Bash(git * main)` | Commands matching the glob |
+| `Read(~/.ssh/**)` | Reading or searching those paths (`read`, `grep`, `find`, `ls`) |
+| `Edit(src/**)` | Changing those paths (`edit`, `write`) |
+| `mcp__github`, `mcp__github__get_issue` | All tools of an MCP server, or one of them |
 
-## Contributing
+Path patterns use gitignore syntax:
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines and [AGENTS.md](AGENTS.md) for project-specific rules (for both humans and agents).  Longer term plans for Pi can also be found in [RFCs](https://rfc.earendil.com/keyword/pi/).
+- `//path` is absolute.
+- `~/path` is in your home directory.
+- `/path` is relative to the directory that holds the settings file's `.claude/` folder: the project, or your home directory for `~/.claude/settings.json`. In `profile.json`, it is relative to the working directory.
+- Any other pattern is relative to the working directory.
+
+Decisions are made in this order:
+
+1. `deny` rules win over everything, also in `bypassPermissions` mode.
+2. Then `ask` rules, then `allow` rules.
+3. Without a matching rule, the mode decides.
+
+A compound command such as `a && b | c` is denied or asked about when any part matches, and allowed only when every part is allowed.
+
+| Mode | Behavior |
+|---|---|
+| `default` | Asks unless a rule allows the call. Read-only tools run without asking. |
+| `acceptEdits` | Also allows file changes inside the working directory and `additionalDirectories`. |
+| `plan` | Allows read-only tools only. |
+| `bypassPermissions` | Allows everything except `deny` rules. |
+
+Claude Code's `auto` mode becomes `acceptEdits`, since szmelc has no classifier for it. Set the mode with `permissions.defaultMode`, `--permission-mode <mode>`, `SZMELC_PERMISSION_MODE` or `/permissions <mode>`.
+
+When a call needs approval, szmelc offers four answers:
+
+1. **Yes**, once.
+2. **Yes for this session.** For file edits, this accepts all edits for the session.
+3. **Yes, always in this project.** The rule is saved in `permissions.local.json` in the profile directory, never in Claude Code's files.
+4. **No**, with instructions for the model.
+
+In print mode (`-p`), a call that needs approval is refused, and the error names the rule that would allow it.
+
+**Hooks.** Hooks of `type: "command"` receive Claude Code's JSON input on stdin, with `CLAUDE_PROJECT_DIR` set. Exit code 2 blocks the action, with stderr as the reason. JSON output (`continue`, `stopReason`, `systemMessage`, `decision`, `reason`, `hookSpecificOutput`) is honored.
+
+| Event | Effect |
+|---|---|
+| `PreToolUse` | Block the call, decide allow, deny or ask, or rewrite its input (`updatedInput`). |
+| `PostToolUse` | Add feedback to the tool result. |
+| `UserPromptSubmit` | Block the prompt or add context to it. |
+| `SessionStart` | Add context to the first prompt. |
+| `Stop` | Make the agent continue, at most five times in a row. |
+| `PreCompact`, `SessionEnd`, `Notification` | Run without changing the flow. |
+
+Matchers are regular expressions over Claude Code tool names. Hooks and rules see szmelc's tools under Claude Code's names and input fields:
+
+| szmelc | Claude Code |
+|---|---|
+| `read` | `Read` |
+| `write` | `Write` |
+| `edit` | `Edit` or `MultiEdit` |
+| `bash` | `Bash` (timeout in milliseconds) |
+| `grep` | `Grep` |
+| `find` | `Glob` |
+| `ls` | `LS` |
+| `subagent` | `Task` |
+
+MCP tools keep their `mcp__<server>__<tool>` names. `/hooks` lists the active hooks, and `/permissions` shows the mode and rules.
+
+**Not supported:**
+
+- Claude Code plugins, `prompt` hooks and the statusline.
+- The WebFetch, WebSearch and TodoWrite tools.
+- Model aliases in agent files (`sonnet`, `opus`, `haiku`). Such agents use the session's model.
+- SSE MCP servers.
+- Claude Code's look: szmelc renders tools its own way.
+- Skills whose YAML frontmatter does not parse, for example a `description` with an unquoted `: `. They are skipped with a warning.
+
+## Profiles for other harnesses
+
+| Profile | Context files | Skills and prompts | MCP servers |
+|---|---|---|---|
+| `codex` | `AGENTS.override.md`, `AGENTS.md`; global dir `~/.codex` | Skills: `~/.codex/skills`, `.codex/skills`. Prompts: `~/.codex/prompts` | `.codex/config.toml`, `~/.codex/config.toml` |
+| `gemini` | `GEMINI.md` with `@imports`; global dir `~/.gemini` | Skills: `~/.gemini/skills`, `~/.gemini/config/skills`, `.gemini/skills` | `.gemini/settings.json`, `~/.gemini/settings.json` |
+| `qwen` | `QWEN.md` with `@imports`; global dir `~/.qwen` | Skills: `~/.qwen/skills`, `.qwen/skills` | `.qwen/settings.json`, `~/.qwen/settings.json` |
+| `opencode` | `AGENTS.md`, else `CLAUDE.md`; global dir `~/.config/opencode` | `skill/` and `command/` in `~/.config/opencode` and `.opencode` | `opencode.json(c)` in the project and in `~/.config/opencode` |
+| `pi` | pi's defaults; global dir `~/.pi/agent` | Skills: `~/.pi/agent/skills`, `.pi/skills`. Prompts: `~/.pi/agent/prompts`, `.pi/prompts` | `.pi/mcp.json`, `~/.pi/agent/mcp.json` |
+
+These profiles only read the other tool's files. Settings, credentials and sessions stay in the szmelc profile. In Gemini CLI and Qwen Code settings, `httpUrl` servers work, and `url` servers use SSE and are skipped. Codex's `enabled_tools` and `disabled_tools` limit which tools a server exposes.
+
+## Subagents
+
+The `subagent` tool takes `description`, `prompt` and an optional `subagent_type`, the same input as Claude Code's `Task` tool. The agent works in the same directory with a fresh context and returns one final report.
+
+`subagent_type` names one of these:
+
+- **`general-purpose`** (the default): a szmelc child process with the current profile and model.
+- **A markdown agent** in Claude Code's format: `name`, `description`, `tools` and `model` in the frontmatter, and the body is added to the system prompt. szmelc reads agents from the profile's `agents/`, the project's `.szmelc/agents/` and the profile's `compat.agents` directories. Project agents need a trusted project.
+- **`profile:<name>`**: szmelc with another profile that already exists. Turn this off with `"subagents": { "profiles": false }`.
+- **Another agent CLI.** This is opt-in, because most of them use a paid plan: `"subagents": { "external": ["codex", "gemini"] }`, or `"*"` for all of them. A CLI is offered only when its command is on `PATH`. Known CLIs: `claude` (`claude -p`), `codex` (`codex exec`), `gemini` (`gemini -p`), `qwen` (`qwen -p`), `opencode` (`opencode run`), `pi` (`pi -p`), `droid` (`droid exec`), `copilot` (`copilot -p`), `grok` (`grok -p`), `agy` (`agy -p`) and `jcode` (`jcode run`).
+- **Your own command**: `"subagents": { "custom": { "review": { "description": "...", "command": ["./review.sh", "{prompt}"] } } }`.
+
+szmelc children have no UI. With permission rules on, a child can only use the tools that rules allow. Subagents can be nested two levels below the main session.
+
+## Differences from pi
+
+pi's documentation in [packages/coding-agent/docs](packages/coding-agent/docs) matches this version and applies to szmelc. Read its names this way:
+
+| pi's docs say | In szmelc |
+|---|---|
+| the `pi` command | `szmelc` |
+| `~/.pi/agent/` | the active profile's directory, `~/.szmelc/profiles/<name>/` |
+| `.pi/` in a project | `.szmelc/` |
+| `PI_CODING_AGENT_DIR`, `PI_CODING_AGENT_SESSION_DIR` | `SZMELC_CODING_AGENT_DIR`, `SZMELC_CODING_AGENT_SESSION_DIR` |
+| other `PI_*` variables (`PI_OFFLINE`, `PI_TELEMETRY`, …) | unchanged |
+
+Changed behavior:
+
+- szmelc's own wordmark replaces pi's logo, and the system prompt names szmelc. The `default` profile uses the built-in `szmelc` theme.
+- There is no update banner, and `szmelc update` cannot update szmelc itself.
+- Install telemetry is off by default.
+- New built-in extensions: `profiles`, `compat`, `local-models`, `claude-code` (permissions and hooks) and `subagents`.
+- `/bug` still uploads reports to pi's developers, after asking. Report szmelc problems in this repository's issues instead.
+- Links made with `/share` open in pi.dev's session viewer unless `PI_SHARE_VIEWER_URL` is set.
+
+## Configuration reference
+
+Environment variables added by szmelc:
+
+| Variable | Meaning |
+|---|---|
+| `SZMELC_CONFIG_HOME` | Directory holding `profiles/` and `active-profile` (default `~/.szmelc`). |
+| `SZMELC_PROFILE` | Profile to run with; `--profile` sets it. |
+| `SZMELC_CODING_AGENT_DIR` | Use this agent directory and ignore profiles. |
+| `SZMELC_CODING_AGENT_SESSION_DIR` | Session directory; `--session-dir` overrides it. |
+| `SZMELC_PERMISSION_MODE` | Permission mode when `--permission-mode` is not given. |
+| `OLLAMA_HOST`, `LMSTUDIO_BASE_URL`, `VLLM_BASE_URL` | Addresses of the local model servers. |
+| `OLLAMA_CONTEXT_LENGTH` | Also read by szmelc: the context assumed for Ollama models that are not loaded. |
+
+szmelc sets `SZMELC_SUBAGENT_DEPTH` and `SZMELC_PROFILE_ENV_KEYS` for its child processes; you do not set them.
+
+A profile directory holds the same files as pi's agent directory, plus szmelc's own:
+
+```text
+~/.szmelc/
+├── active-profile               saved by `szmelc profile use`
+└── profiles/<name>/
+    ├── profile.json             szmelc manifest: context files, compat, permissions, hooks, subagents
+    ├── permissions.local.json   "always allow" answers
+    ├── agents/                  markdown agents
+    ├── settings.json            pi settings: default model, theme, packages, ...
+    ├── auth.json                credentials
+    ├── models.json              custom models and providers
+    ├── mcp.json                 MCP servers
+    ├── extensions/  skills/  prompts/  themes/
+    └── sessions/
+```
 
 ## Development
 
 ```bash
-npm install --ignore-scripts  # Install all dependencies without running lifecycle scripts
-npm run build         # Refresh model data, then build all packages
-npm run build:offline # Rebuild using existing model data without network access
-npm run check         # Lint, format, and type check
-./test.sh            # Run tests (skips LLM-dependent tests without API keys)
-./pi-test.sh         # Run pi from sources (can be run from any directory)
+npm run check   # format, lint, dependency checks and type check
+./test.sh       # unit tests in an isolated home, without API keys
 ```
 
-### Using local packages outside the monorepo
-
-Build every public package into one coherent local artifact set:
+To run one test file, start vitest from the package directory, for example in `packages/coding-agent`:
 
 ```bash
-npm run pack:packages -- --out .artifacts/pi-packages
+node ../../node_modules/vitest/dist/cli.js --run test/szmelc-profiles.test.ts
 ```
 
-This refreshes model data before building `pi-ai`. To avoid network access when
-model data is already hydrated, pass `--offline-model-data`.
+Some tests import built packages and need `npm run build` first. [AGENTS.md](AGENTS.md) has the repository rules inherited from pi.
 
-Then configure an external project to consume one package and resolve all of
-its Pi dependencies from the same artifact set. npm is the default:
+szmelc's code:
+
+- `packages/coding-agent/src/szmelc/`: profiles, manifests, context imports, readers for other harnesses' files, permission rules, hooks and subagents.
+- `packages/coding-agent/src/extensions/{profiles,compat,local-models,claude-code,subagents}/`: the built-in extensions.
+- `packages/coding-agent/profiles/`: profile templates.
+- `bin/szmelc`: the launcher.
+
+The rest is pi's monorepo: `packages/ai` (LLM providers), `packages/agent` (agent runtime), `packages/tui` (terminal UI), `packages/coding-agent` (the CLI) and pi's supporting packages. They keep pi's `@earendil-works/*` package names, and nothing is published to npm.
+
+Most of szmelc is in new files. Changes to pi's own files are small and mostly in `config.ts`, `resource-loader.ts`, `main.ts` and the interactive mode, which keeps merges from upstream manageable:
 
 ```bash
-node scripts/use-local-packages.mjs \
-  --manifest .artifacts/pi-packages/manifest.json \
-  --consumer ../my-project \
-  --package @earendil-works/pi-durable \
-  --package @earendil-works/pi-agent-core
-cd ../my-project
-npm install --ignore-scripts
+git remote add upstream https://github.com/earendil-works/pi.git   # once
+git fetch upstream
+git merge upstream/main
 ```
-
-For a pnpm project, point `--consumer` at the workspace root:
-
-```bash
-node scripts/use-local-packages.mjs \
-  --manifest .artifacts/pi-packages/manifest.json \
-  --consumer ../my-project \
-  --package @earendil-works/pi-agent-core \
-  --package-manager pnpm
-cd ../my-project
-pnpm install --ignore-scripts
-```
-
-Repeat `--package` for each direct dependency. The command updates the
-consumer's `package.json` with content-addressed local `file:` references. It
-writes transitive overrides to `package.json` for npm or `pnpm-workspace.yaml`
-for pnpm. Keep the artifact directory available while installing or updating
-the consumer. Re-run both commands after changing Pi source.
-
-## Building standalone binaries from release source
-
-GitHub releases include a versioned source archive covered by the release's `SHA256SUMS` file. Extract it and run the same build script used for the official standalone binaries:
-
-```bash
-VERSION="<release-version>"
-tar -xzf "pi-${VERSION}-source.tar.gz"
-cd "pi-${VERSION}"
-./scripts/build-binaries.sh --offline-model-data --platform linux-x64 --out "$PWD/out"
-```
-
-The archive includes release model data and native prebuilds. `--offline-model-data` uses that model data without refreshing provider catalogs. The script installs dependencies and builds the executable with its runtime assets; pass `--skip-install` if dependencies are already provided.
-
-## Supply-chain hardening
-
-We treat npm dependency changes as reviewed code changes.
-
-- Direct external dependencies are pinned to exact versions. Internal workspace packages remain version-ranged.
-- `.npmrc` sets `save-exact=true` and `min-release-age=2` to avoid same-day dependency releases during npm resolution.
-- `package-lock.json` is the dependency ground truth. Pre-commit blocks accidental lockfile commits unless `PI_ALLOW_LOCKFILE_CHANGE=1` is set.
-- `npm run check` verifies pinned direct deps, native TypeScript import compatibility, and the generated coding-agent install lock.
-- The pi.dev installer installs from `packages/coding-agent/install-lock/`, generated from the root lockfile, to pin transitive deps. The npm package does not pin transitive deps.
-- Local release smoke tests and npm publication use the same tarball packer; npm publishes the validated tarballs rather than repacking workspace directories.
-- Local release installs, documented npm installs, and `pi update --self` use `--ignore-scripts` where supported.
-- CI installs with `npm ci --ignore-scripts`, and a scheduled GitHub workflow runs `npm audit --omit=dev` plus `npm audit signatures --omit=dev`.
-- Install lock generation has an explicit allowlist for dependency lifecycle scripts; new lifecycle-script deps fail checks until reviewed.
-
-## Share your OSS coding agent sessions
-
-If you use Pi or other coding agents for open source work, please share your sessions.
-
-Public OSS session data helps improve coding agents with real-world tasks, tool use, failures, and fixes instead of toy benchmarks.
-
-For the full explanation, see [this post on X](https://x.com/badlogicgames/status/2037811643774652911).
-
-To publish sessions, use [`badlogic/pi-share-hf`](https://github.com/badlogic/pi-share-hf). Read its README.md for setup instructions. All you need is a Hugging Face account, the Hugging Face CLI, and `pi-share-hf`.
-
-You can also watch [this video](https://x.com/badlogicgames/status/2041151967695634619), where I show how I publish my `pi-mono` sessions.
-
-I regularly publish my own `pi-mono` work sessions here:
-
-- [badlogicgames/pi-mono on Hugging Face](https://huggingface.co/datasets/badlogicgames/pi-mono)
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE). szmelc code is based on [pi](https://github.com/earendil-works/pi) by Mario Zechner and contributors, and LICENSE keeps pi's copyright notice.
 
-<p align="center">
-  <a href="https://pi.dev">pi.dev</a> domain graciously donated by
-  <br /><br />
-  <a href="https://exe.dev"><img src="packages/coding-agent/docs/images/exy.png" alt="Exy mascot" width="48" /><br />exe.dev</a>
-</p>
+szmelc code is not affiliated with pi's authors or with Anthropic. Claude Code is named only to describe file format compatibility.

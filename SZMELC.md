@@ -76,7 +76,7 @@ Wbudowane rozszerzenie `local-models` rejestruje trzech providerów:
 | `lmstudio` | `127.0.0.1:1234` | `LMSTUDIO_BASE_URL` |
 | `vllm` | `127.0.0.1:8000` | `VLLM_BASE_URL` |
 
-Katalogi modeli są czytane przy starcie (najwyżej 1 s, tylko loopback). Dzięki temu `szmelc --model ollama/qwen3.8:27b` działa od pierwszego uruchomienia, także z `--offline`. Lista: `szmelc --list-models ollama`.
+Katalogi modeli są czytane przy starcie (najwyżej 1 s, pod adresami ze zmiennych środowiskowych, także z `--offline`). Dzięki temu `szmelc --model ollama/qwen3.8:27b` działa od pierwszego uruchomienia, także z `--offline`. Lista: `szmelc --list-models ollama`.
 
 Jak Ollama trafia do szmelca:
 
@@ -108,7 +108,6 @@ Składnia reguł:
 | `Bash(git * main)` | Glob. |
 | `Read(~/.ssh/**)`, `Edit(src/**)` | Ścieżki w składni gitignore: `//` to ścieżka absolutna, `~/` katalog domowy, `/` katalog projektu, reszta liczy się od cwd. |
 | `mcp__github`, `mcp__github__get_issue` | Cały serwer MCP albo jedno jego narzędzie. |
-| `WebFetch(domain:x)` | Domena. |
 
 Rozstrzyganie:
 
@@ -178,4 +177,4 @@ Zagnieżdżanie jest ograniczone do dwóch poziomów (`SZMELC_SUBAGENT_DEPTH`).
 - Kod forka: `packages/coding-agent/src/szmelc/` oraz rozszerzenia `src/extensions/{profiles,compat,local-models,claude-code,subagents}/`. Szablony: `packages/coding-agent/profiles/`.
 - Testy: `./test.sh`, z izolowanym HOME. Pojedynczy plik: `node node_modules/vitest/dist/cli.js --run test/szmelc-profiles.test.ts` w `packages/coding-agent`. Test `#2791` wymaga zbudowanego `dist` (`npm run build`).
 - Sprawdzenie: `npm run check`.
-- Aktualizacja z upstreamu pi: jednorazowo `git remote add upstream https://github.com/earendil-works/pi.git`, potem `git fetch upstream && git rebase upstream/main`. Zmiany w rdzeniu pi są celowo małe: `config.ts`, `main.ts`, `resource-loader.ts`, `trust-manager.ts` i branding.
+- Aktualizacja z upstreamu pi: jednorazowo `git remote add upstream https://github.com/earendil-works/pi.git`, potem `git fetch upstream && git merge upstream/main`. Zmiany w rdzeniu pi są celowo małe: `config.ts`, `main.ts`, `resource-loader.ts`, `trust-manager.ts` i branding.
