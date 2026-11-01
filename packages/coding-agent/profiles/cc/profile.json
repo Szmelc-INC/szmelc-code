@@ -1,0 +1,16 @@
+{
+	"description": "Claude Code compatible: CLAUDE.md with @imports, ~/.claude skills and commands, .mcp.json and ~/.claude.json MCP servers",
+	"contextFiles": ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"],
+	"contextFileMode": "all",
+	"globalContextDirs": ["~/.claude"],
+	"contextImports": true,
+	"compat": {
+		"skills": ["~/.claude/skills", "{project}/.claude/skills"],
+		"prompts": ["~/.claude/commands", "{project}/.claude/commands"],
+		"mcp": [
+			{ "file": "~/.claude.json", "format": "claudeLocal" },
+			{ "file": "{project}/.mcp.json" },
+			{ "file": "~/.claude.json" }
+		]
+	}
+}

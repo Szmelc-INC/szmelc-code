@@ -1,0 +1,13 @@
+{
+	"description": "Gemini CLI compatible: GEMINI.md with @imports, ~/.gemini skills and settings.json MCP servers",
+	"contextFiles": ["GEMINI.md"],
+	"globalContextDirs": ["~/.gemini"],
+	"contextImports": true,
+	"compat": {
+		"skills": ["~/.gemini/skills", "~/.gemini/config/skills", "{project}/.gemini/skills"],
+		"mcp": [
+			{ "file": "{project}/.gemini/settings.json", "format": "gemini" },
+			{ "file": "~/.gemini/settings.json", "format": "gemini" }
+		]
+	}
+}
