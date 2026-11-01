@@ -1,3 +1,11 @@
+# szmelc code
+
+**A personal fork of [pi](https://github.com/earendil-works/pi)** (MIT): switchable, fully independent profiles; local models without configuration (Ollama, LM Studio, vLLM), including models without native tool calling; a Claude Code compatible profile (context files with imports, skills, commands, MCP, permissions, hooks, agents); profiles for Codex, Gemini CLI, Qwen Code, opencode and pi; and a subagent tool that can also drive other harnesses. Command: `szmelc`. Documentation (Polish): [SZMELC.md](SZMELC.md).
+
+This is not the official pi repository and is not affiliated with pi's authors. The original pi README follows.
+
+---
+
 <p align="center">
   <a href="https://pi.dev">
     <img alt="pi logo" src="https://pi.dev/logo-auto.svg" width="128">
