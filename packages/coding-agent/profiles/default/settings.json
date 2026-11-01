@@ -1,4 +1,5 @@
 {
 	"defaultProvider": "ollama",
-	"defaultModel": "qwen3.8:27b"
+	"defaultModel": "qwen3.8:27b",
+	"theme": "szmelc"
 }

@@ -1,9 +1,11 @@
 import { backgroundAnsi, foregroundAnsi, isAppleTerminalSession, rgbColor } from "@earendil-works/pi-tui";
+import { APP_TITLE, IS_REBRANDED_BUILD } from "../../../config.ts";
 import { theme } from "../theme/theme.ts";
 
 const CORAL = rgbColor(228, 138, 122);
 const BLUE = rgbColor(79, 142, 179);
 const YELLOW = rgbColor(234, 182, 93);
+const COPPER = rgbColor(214, 141, 78);
 const RESET = "\x1b[0m";
 
 /**
@@ -31,6 +33,12 @@ export function piLogoLines(): [string, string] {
  */
 export function supportsPiLogo(): boolean {
 	return !isAppleTerminalSession();
+}
+
+/** The wordmark of a rebranded build: its name in copper. Upstream builds show pi's wordmark. */
+export function appWordmark(): string {
+	if (!IS_REBRANDED_BUILD) return piWordmark();
+	return `${foregroundAnsi(COPPER, theme.getColorMode())}${APP_TITLE}${RESET}`;
 }
 
 /** Text fallback for the logo: "Pi" with the logo's coral and yellow. */
