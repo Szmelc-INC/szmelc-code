@@ -5,7 +5,10 @@ import { theme } from "../theme/theme.ts";
 const CORAL = rgbColor(228, 138, 122);
 const BLUE = rgbColor(79, 142, 179);
 const YELLOW = rgbColor(234, 182, 93);
-const COPPER = rgbColor(214, 141, 78);
+// szmelc's brand teal and two shades of it for the logo's eye and base.
+const TEAL = rgbColor(42, 122, 122);
+const TEAL_LIGHT = rgbColor(110, 200, 194);
+const TEAL_DARK = rgbColor(28, 84, 84);
 const RESET = "\x1b[0m";
 
 /**
@@ -35,10 +38,38 @@ export function supportsPiLogo(): boolean {
 	return !isAppleTerminalSession();
 }
 
-/** The wordmark of a rebranded build: its name in copper. Upstream builds show pi's wordmark. */
+/** The wordmark of a rebranded build: its name in bold teal. Upstream builds show pi's wordmark. */
 export function appWordmark(): string {
 	if (!IS_REBRANDED_BUILD) return piWordmark();
-	return `${foregroundAnsi(COPPER, theme.getColorMode())}${APP_TITLE}${RESET}`;
+	return `\x1b[1m${foregroundAnsi(TEAL, theme.getColorMode())}${APP_TITLE}${RESET}`;
+}
+
+/**
+ * szmelc's logo, the eye of providence: 9 cells wide and 4 lines tall, every line padded to the full width
+ * so text beside it stays aligned. The eye is light teal, the pyramid brand teal, the base dark teal.
+ */
+export function szmelcLogoLines(): [string, string, string, string] {
+	const mode = theme.getColorMode();
+	const teal = (text: string) => `${foregroundAnsi(TEAL, mode)}${text}${RESET}`;
+	const light = (text: string) => `${foregroundAnsi(TEAL_LIGHT, mode)}${text}${RESET}`;
+	const dark = (text: string) => `${foregroundAnsi(TEAL_DARK, mode)}${text}${RESET}`;
+	return [
+		`   ${teal("▟█▙")}   `,
+		`  ${teal("▟█")}${light("▀")}${teal("█▙")}  `,
+		` ${teal("▟█")}${light("▞▀▚")}${teal("█▙")} `,
+		dark("▝▀▀▀▀▀▀▀▘"),
+	];
+}
+
+/**
+ * The startup header of a rebranded build: the title beside the logo's second line, the first line of
+ * `hints` beside its third, and the remaining hint lines below the logo.
+ */
+export function appLogoHeader(title: string, hints: string): string {
+	const [first, ...rest] = hints.split("\n");
+	const [top, upper, lower, base] = szmelcLogoLines();
+	const lines = [top, `${upper}  ${title}`, `${lower}  ${first ?? ""}`, base, ...rest];
+	return lines.join("\n");
 }
 
 /** Text fallback for the logo: "Pi" with the logo's coral and yellow. */
