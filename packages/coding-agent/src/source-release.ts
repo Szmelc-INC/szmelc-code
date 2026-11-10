@@ -83,12 +83,13 @@ export async function runSourceReleaseUpdate(options: SourceReleaseUpdateOptions
 	console.log(chalk.green(`${direction} ${APP_NAME} from ${active} to ${target}`));
 }
 
+// The repository's main checkout, not the release worktree running this update, which a reinstall moves away.
 function getSourceRepoRoot(): string {
-	const result = git(getPackageDir(), ["rev-parse", "--show-toplevel"]);
+	const result = git(getPackageDir(), ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
 	if (result.status !== 0) {
 		throw new Error(`${APP_NAME} can only update from a git source checkout; ${getPackageDir()} is not one.`);
 	}
-	return result.stdout.trim();
+	return dirname(result.stdout.trim());
 }
 
 // Offline use must still be able to switch between tags already present locally.
@@ -145,8 +146,21 @@ async function installRelease(repoRoot: string, root: string, version: string, f
 		removeRelease(repoRoot, stageDir);
 		throw error;
 	}
-	if (existsSync(releaseDir)) removeRelease(repoRoot, releaseDir);
-	const moved = git(repoRoot, ["worktree", "move", stageDir, releaseDir]);
+	// Set the old copy aside instead of deleting it first, so a failed move can put it back.
+	const retiredDir = existsSync(releaseDir) ? `${stageDir}-retired` : undefined;
+	if (retiredDir) moveRelease(repoRoot, releaseDir, retiredDir);
+	try {
+		moveRelease(repoRoot, stageDir, releaseDir);
+	} catch (error: unknown) {
+		if (retiredDir) moveRelease(repoRoot, retiredDir, releaseDir);
+		removeRelease(repoRoot, stageDir);
+		throw error;
+	}
+	if (retiredDir) removeRelease(repoRoot, retiredDir);
+}
+
+function moveRelease(repoRoot: string, from: string, to: string): void {
+	const moved = git(repoRoot, ["worktree", "move", from, to]);
 	if (moved.status !== 0) {
 		throw new Error(`git worktree move failed: ${moved.stderr.trim()}`);
 	}
