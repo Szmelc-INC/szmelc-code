@@ -81,10 +81,30 @@ Katalogi modeli są czytane przy starcie (najwyżej 1 s, pod adresami ze zmienny
 Jak Ollama trafia do szmelca:
 
 - **Capabilities.** Pola z `/api/tags` decydują o myśleniu (`reasoning_effort`, `none` je wyłącza), obrazkach i narzędziach. Modele embedding i „decision” są pomijane.
-- **Kontekst.** szmelc bierze kontekst, z którym model jest faktycznie załadowany (`/api/ps`). Jeśli model nie jest załadowany, używa ostatnio widzianej wartości albo `min(treningowy, OLLAMA_CONTEXT_LENGTH albo 32768)`. Powód: Ollama po cichu obcina najstarsze tokeny ponad załadowany kontekst. Wartość jest odświeżana po każdym przebiegu. Poniżej 16k szmelc ostrzega; wtedy ustaw serwerowi np. `OLLAMA_CONTEXT_LENGTH=65536`.
+- **Kontekst.** szmelc bierze kontekst, z którym model jest faktycznie załadowany (`/api/ps`). Jeśli model nie jest załadowany, używa ostatnio widzianej wartości albo `min(treningowy, OLLAMA_CONTEXT_LENGTH albo localModels.ollamaContextLength albo 32768)`. Powód: Ollama po cichu obcina najstarsze tokeny ponad załadowany kontekst. Wartość jest odświeżana po każdym przebiegu. Poniżej 16k szmelc ostrzega; wtedy ustaw serwerowi np. `OLLAMA_CONTEXT_LENGTH=65536`.
 - **Modele bez tool-callingu** (np. Bielik, dolphin-mixtral). Schematy narzędzi trafiają do promptu, a bloki `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` z odpowiedzi stają się wywołaniami narzędzi. Działa to, ale jakość zależy od modelu.
 
+Ustawienia lokalnych serwerów są w `/settings`, zakładka **Local models** (klucz `localModels` w `settings.json`):
+
+| Klucz | Znaczenie | Kiedy działa |
+|---|---|---|
+| `ollamaHost` | adres Ollamy; `OLLAMA_HOST` i serwer zapisany przez `/login` mają pierwszeństwo | od razu (odświeża listę modeli) |
+| `ollamaContextLength` | szacowany kontekst modeli, których Ollama jeszcze nie załadowała; nie zmienia tego, co Ollama ładuje | od razu |
+| `smallContextWarning` | ostrzeżenie poniżej 16k kontekstu | od razu |
+| `refreshAfterRun` | ponowny odczyt kontekstu po każdym przebiegu | od razu |
+| `startupProbeMs` | ile start czeka na serwery (domyślnie 1000) | po restarcie |
+| `lmStudio`, `vllm` | czy szukać tych serwerów | po restarcie |
+
+Pozycja „Refresh model list” czyta katalogi serwerów od nowa.
+
 Profil `default` startuje z `ollama/qwen3.8:27b` i motywem `szmelc`. Telemetria instalacji jest domyślnie wyłączona. Self-update przez npm i komunikat o nowej wersji pi są wyłączone, bo dotyczyłyby upstreamowego pi. Aktualizacja szmelca: `git pull` w checkoucie.
+
+## Interfejs
+
+- **`/settings`** ma zakładki: General, Interface, Models, Context, Network, Local models, Experiments. Tab / Shift+Tab (albo strzałki → / ←) przełączają zakładki (skróty `app.settings.nextTab` i `app.settings.previousTab` w `keybindings.json`). Wpisanie znaku przeszukuje wszystkie zakładki naraz, Esc wraca do zakładek. Poza ustawieniami z pi są tu też te, które wcześniej były tylko w `settings.json`: domyślny poziom myślenia, budżety kompakcji (`reserveTokens`, `keepRecentTokens`), pytanie o podsumowanie gałęzi, ponawianie zapytań, wcięcie bloków kodu i możliwości terminala (te ostatnie po restarcie).
+- **`/theme`** otwiera wybór motywu z podglądem na żywo (także tryb automatyczny: osobny motyw dla jasnego i ciemnego terminala). `/theme <nazwa>` albo `/theme jasny/ciemny` ustawia motyw od razu.
+- **`/experiments`** włącza i wyłącza funkcje eksperymentalne. Stan jest w `settings.json` pod `experiments` (`{"<id>": true}`); rozszerzenia czytają go przez `pi.getSettings()`. Na razie lista jest pusta.
+- Motyw `szmelc` ma akcent `#2a7a7a` i osobne kolory dla nagłówków, kodu, linków, cytatów i ról składni. Nagłówek startowy i `szmelc --help` pokazują logo; pomoc jest kolorowana tylko w terminalu (`| cat` i `NO_COLOR` dają czysty tekst).
 
 ## Profil `cc`: zgodność z Claude Code
 
