@@ -8,6 +8,7 @@ import lockfile from "proper-lockfile";
 import { CONFIG_DIR_NAME, getAgentDir } from "../config.ts";
 import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
+import { fitCompactionSettings } from "./compaction/budget.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "./http-dispatcher.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import type {
@@ -891,17 +892,29 @@ export class SettingsManager {
 		return this.getCompactionTokenSetting("keepRecentTokens", model);
 	}
 
-	/** Resolve each token setting through model override, ordinary setting, then built-in default. */
-	getCompactionSettings(model?: Pick<Model<string>, "provider" | "id">): {
+	/**
+	 * Resolve each token setting through model override, ordinary setting, then built-in default. Given the
+	 * model's context window, defaults that do not fit it are scaled down; values the user set stay.
+	 */
+	getCompactionSettings(model?: Pick<Model<string>, "provider" | "id"> & { contextWindow?: number }): {
 		enabled: boolean;
 		reserveTokens: number;
 		keepRecentTokens: number;
 	} {
-		return {
+		const settings = {
 			enabled: this.getCompactionEnabled(),
 			reserveTokens: this.getCompactionReserveTokens(model),
 			keepRecentTokens: this.getCompactionKeepRecentTokens(model),
 		};
+		if (!model?.contextWindow) return settings;
+		const compaction = this.settings.compaction;
+		const override = compaction?.modelOverrides?.[`${model.provider}/${model.id}`];
+		const chosen = new Set(
+			(["reserveTokens", "keepRecentTokens"] as const).filter(
+				(budget) => override?.[budget] !== undefined || compaction?.[budget] !== undefined,
+			),
+		);
+		return fitCompactionSettings(settings, model.contextWindow, chosen);
 	}
 
 	getBranchSummarySettings(): { reserveTokens: number; skipPrompt: boolean } {
