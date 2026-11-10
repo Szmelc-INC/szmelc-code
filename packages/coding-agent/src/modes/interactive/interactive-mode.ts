@@ -164,7 +164,7 @@ import {
 	formatAuthSelectorProviderType,
 	OAuthSelectorComponent,
 } from "./components/oauth-selector.ts";
-import { appWordmark, piLogoLines, supportsPiLogo } from "./components/pi-logo.ts";
+import { appLogoHeader, appWordmark, piLogoLines, supportsPiLogo } from "./components/pi-logo.ts";
 import { createLoginMenuSelector } from "./components/radius-login-selector.ts";
 import { ScopedModelsSelectorComponent } from "./components/scoped-models-selector.ts";
 import { SessionSelectorComponent } from "./components/session-selector.ts";
@@ -1045,6 +1045,9 @@ export class InteractiveMode {
 			// pi's logo is pi's brand; a rebranded build shows its own wordmark.
 			const showLogo = supportsPiLogo() && !IS_REBRANDED_BUILD;
 			const withLogo = (hints: string) => {
+				if (IS_REBRANDED_BUILD && supportsPiLogo()) {
+					return appLogoHeader(`${appWordmark()} ${theme.fg("dim", `v${this.version}`)}`, hints);
+				}
 				if (!showLogo) return `${appWordmark()} ${theme.fg("dim", `v${this.version}`)}\n${hints}`;
 				const [top, bottom] = piLogoLines();
 				return `${top} ${theme.fg("dim", `v${this.version}`)}\n${bottom} ${hints}`;
