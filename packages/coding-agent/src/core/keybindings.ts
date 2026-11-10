@@ -168,6 +168,14 @@ const APP_KEYBINDINGS = {
 		defaultKeys: "shift+ctrl+o",
 		description: "Tree filter: cycle backward",
 	},
+	"app.settings.nextTab": {
+		defaultKeys: ["tab", "right"],
+		description: "Settings: next tab",
+	},
+	"app.settings.previousTab": {
+		defaultKeys: ["shift+tab", "left"],
+		description: "Settings: previous tab",
+	},
 } as const satisfies KeybindingDefinitions;
 
 export type AppKeybinding = keyof typeof APP_KEYBINDINGS;

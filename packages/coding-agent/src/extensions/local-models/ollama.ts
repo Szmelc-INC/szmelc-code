@@ -14,6 +14,7 @@ import {
 	type RefreshModelsContext,
 } from "@earendil-works/pi-ai";
 import { stream, streamSimple } from "@earendil-works/pi-ai/compat";
+import type { LocalModelsSettings } from "../../core/settings-manager.ts";
 import { streamWithPromptedTools } from "./prompted-tools.ts";
 
 export const OLLAMA_PROVIDER_ID = "ollama";
@@ -72,13 +73,22 @@ const UNKNOWN_RUNTIME_CONTEXT = 32768;
 const FALLBACK_TRAINED_CONTEXT = 8192;
 const MAX_OUTPUT_TOKENS = 32768;
 
-/** The context a model gets: its loaded context, else the last one seen, else a cautious estimate. */
-export function ollamaContextWindow(tag: OllamaTag, running: OllamaRunningModel | undefined, cached?: number): number {
+/**
+ * The context a model gets: its loaded context, else the last one seen, else a cautious estimate from
+ * OLLAMA_CONTEXT_LENGTH, then the `assumed` setting, then a built-in default.
+ */
+export function ollamaContextWindow(
+	tag: OllamaTag,
+	running: OllamaRunningModel | undefined,
+	cached?: number,
+	assumed?: number,
+): number {
 	if (running?.context_length && running.context_length > 0) return running.context_length;
 	if (cached && cached > 0) return cached;
 	const trained = tag.details?.context_length ?? FALLBACK_TRAINED_CONTEXT;
-	const configured = Number(process.env.OLLAMA_CONTEXT_LENGTH);
-	return Math.min(trained, Number.isSafeInteger(configured) && configured > 0 ? configured : UNKNOWN_RUNTIME_CONTEXT);
+	const fromEnv = Number(process.env.OLLAMA_CONTEXT_LENGTH);
+	const configured = Number.isSafeInteger(fromEnv) && fromEnv > 0 ? fromEnv : assumed;
+	return Math.min(trained, configured && configured > 0 ? configured : UNKNOWN_RUNTIME_CONTEXT);
 }
 
 /** Whether a model can chat; embedding and decision models cannot. */
@@ -126,8 +136,11 @@ export interface OllamaProviderController {
 	setCatalog(catalog: OllamaCatalog, serverUrl: string): void;
 }
 
-/** Create the Ollama provider. Models appear after `setCatalog` or a catalog refresh. */
-export function createOllamaProvider(): OllamaProviderController {
+/**
+ * Create the Ollama provider. Models appear after `setCatalog` or a catalog refresh. `settings` is read on
+ * every use, so a changed server address or context estimate applies at the next refresh.
+ */
+export function createOllamaProvider(settings: () => LocalModelsSettings = () => ({})): OllamaProviderController {
 	let models: readonly Model<"openai-completions">[] = [];
 	// Models Ollama reports without tool support (for example Bielik or dolphin-mixtral).
 	let promptedToolModels = new Set<string>();
@@ -137,7 +150,11 @@ export function createOllamaProvider(): OllamaProviderController {
 		const running = new Map(catalog.running.map((model) => [model.name, model]));
 		return {
 			models: chat.map((tag) =>
-				toOllamaModel(tag, serverUrl, ollamaContextWindow(tag, running.get(tag.name), cached.get(tag.name))),
+				toOllamaModel(
+					tag,
+					serverUrl,
+					ollamaContextWindow(tag, running.get(tag.name), cached.get(tag.name), settings().ollamaContextLength),
+				),
 			),
 			promptedTools: new Set(chat.filter((tag) => !ollamaSupportsTools(tag)).map((tag) => tag.name)),
 		};
@@ -160,19 +177,25 @@ export function createOllamaProvider(): OllamaProviderController {
 					const entered = await interaction.prompt({
 						type: "text",
 						message: "Ollama server URL",
-						placeholder: ollamaServerUrl(process.env.OLLAMA_HOST),
+						placeholder: ollamaServerUrl(configuredOllamaHost(settings())),
 					});
-					const serverUrl = ollamaServerUrl(entered || process.env.OLLAMA_HOST);
+					const serverUrl = ollamaServerUrl(entered || configuredOllamaHost(settings()));
 					await fetchOllamaCatalog(serverUrl, interaction.signal);
 					return { type: "api_key", env: { OLLAMA_HOST: serverUrl } };
 				},
 				// A local server needs no key; without configuration the default address is used.
 				check: async ({ credential }) => ({
 					type: "api_key",
-					source: credential ? "stored credential" : process.env.OLLAMA_HOST ? "OLLAMA_HOST" : "local default",
+					source: credential
+						? "stored credential"
+						: process.env.OLLAMA_HOST
+							? "OLLAMA_HOST"
+							: settings().ollamaHost
+								? "settings"
+								: "local default",
 				}),
 				resolve: async ({ ctx, credential }): Promise<AuthResult> => {
-					const serverUrl = await resolveServerUrl(ctx, credential);
+					const serverUrl = await resolveServerUrl(ctx, credential, settings().ollamaHost);
 					return {
 						auth: { apiKey: credential?.key ?? "ollama", baseUrl: `${serverUrl}/v1` },
 						env: { ...credential?.env, OLLAMA_HOST: serverUrl },
@@ -205,7 +228,7 @@ export function createOllamaProvider(): OllamaProviderController {
 			}
 			// A local server is not "the network": refresh even when startup network access is off.
 			if (context.signal.aborted) return;
-			const serverUrl = ollamaServerUrl(credentialHost(context.credential) ?? process.env.OLLAMA_HOST);
+			const serverUrl = ollamaServerUrl(credentialHost(context.credential) ?? configuredOllamaHost(settings()));
 			let catalog: OllamaCatalog;
 			try {
 				catalog = await fetchOllamaCatalog(serverUrl, AbortSignal.any([context.signal, AbortSignal.timeout(3000)]));
@@ -238,7 +261,17 @@ function credentialHost(credential: RefreshModelsContext["credential"]): string 
 	return typeof value === "string" && value.trim() ? value : undefined;
 }
 
-async function resolveServerUrl(ctx: AuthContext, credential: ApiKeyCredential | undefined): Promise<string> {
+async function resolveServerUrl(
+	ctx: AuthContext,
+	credential: ApiKeyCredential | undefined,
+	settingsHost: string | undefined,
+): Promise<string> {
 	const stored = credential?.env?.OLLAMA_HOST;
-	return ollamaServerUrl(typeof stored === "string" && stored ? stored : await ctx.env("OLLAMA_HOST"));
+	if (typeof stored === "string" && stored) return ollamaServerUrl(stored);
+	return ollamaServerUrl((await ctx.env("OLLAMA_HOST")) || settingsHost);
+}
+
+/** The server address without a /login credential: OLLAMA_HOST, else the `localModels.ollamaHost` setting. */
+export function configuredOllamaHost(settings: LocalModelsSettings): string | undefined {
+	return process.env.OLLAMA_HOST || settings.ollamaHost;
 }

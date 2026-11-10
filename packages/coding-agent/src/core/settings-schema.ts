@@ -2,7 +2,7 @@ import { ModelThinkingLevelSchema } from "@earendil-works/pi-ai/providers/model-
 import { type Static, type TSchemaOptions, Type } from "typebox";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 
-function nonNegativeSafeInteger(options: { default?: number } = {}) {
+function nonNegativeSafeInteger(options: { default?: number; description?: string } = {}) {
 	return Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER, ...options });
 }
 
@@ -143,6 +143,35 @@ const MarkdownSettingsSchema = Type.Object({
 
 const WarningSettingsSchema = Type.Object({
 	anthropicExtraUsage: Type.Optional(Type.Boolean({ default: SETTINGS_DEFAULTS.warnings.anthropicExtraUsage })),
+});
+
+const LocalModelsSettingsSchema = Type.Object({
+	ollamaHost: Type.Optional(
+		Type.String({ description: "Ollama server address; OLLAMA_HOST and a /login credential take precedence." }),
+	),
+	ollamaContextLength: Type.Optional(
+		nonNegativeSafeInteger({
+			description:
+				"Context assumed for Ollama models that are not loaded yet; 0 uses the default estimate. OLLAMA_CONTEXT_LENGTH takes precedence.",
+		}),
+	),
+	smallContextWarning: Type.Optional(
+		Type.Boolean({
+			description: "Warn when an Ollama model runs with too little context for an agent.",
+			default: true,
+		}),
+	),
+	refreshAfterRun: Type.Optional(
+		Type.Boolean({
+			description: "Re-read the context of the Ollama model after each run; Ollama reports it once loaded.",
+			default: true,
+		}),
+	),
+	startupProbeMs: Type.Optional(
+		nonNegativeSafeInteger({ description: "How long startup waits for local model servers.", default: 1000 }),
+	),
+	lmStudio: Type.Optional(Type.Boolean({ description: "Look for an LM Studio server.", default: true })),
+	vllm: Type.Optional(Type.Boolean({ description: "Look for a vLLM server.", default: true })),
 });
 
 function codemodeMode(options?: TSchemaOptions) {
@@ -398,6 +427,12 @@ export const SettingsSchema = Type.Object(
 		markdown: Type.Optional(MarkdownSettingsSchema),
 		warnings: Type.Optional(WarningSettingsSchema),
 		codemode: Type.Optional(CodemodeSettingsSchema),
+		localModels: Type.Optional(LocalModelsSettingsSchema),
+		experiments: Type.Optional(
+			Type.Record(Type.String(), Type.Boolean(), {
+				description: "Experimental features switched on or off with /experiments, keyed by feature id.",
+			}),
+		),
 		sessionDir: Type.Optional(
 			Type.String({
 				description: "Custom session storage directory, in the same format as the --session-dir CLI flag.",
@@ -478,6 +513,7 @@ export interface ThinkingBudgetsSettings extends Static<typeof ThinkingBudgetsSe
 export type MermaidRenderingMode = NonNullable<Static<typeof MarkdownSettingsSchema>["mermaid"]>;
 export interface MarkdownSettings extends Static<typeof MarkdownSettingsSchema> {}
 export interface WarningSettings extends Static<typeof WarningSettingsSchema> {}
+export interface LocalModelsSettings extends Static<typeof LocalModelsSettingsSchema> {}
 export type CodemodeMode = Static<typeof CodemodeModeSchema>;
 export interface CodemodeSettings extends Static<typeof CodemodeSettingsSchema> {}
 export type DefaultProjectTrust = NonNullable<SettingsInput["defaultProjectTrust"]>;

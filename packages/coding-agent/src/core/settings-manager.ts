@@ -36,6 +36,7 @@ export type {
 	DefaultProjectTrust,
 	FullscreenExitOutput,
 	ImageSettings,
+	LocalModelsSettings,
 	MarkdownSettings,
 	MermaidRenderingMode,
 	PackageSource,
@@ -158,6 +159,17 @@ function parseTimeoutSetting(value: unknown, settingName: string): number | unde
 }
 
 export type SettingsScope = "global" | "project";
+
+/** Global settings stored as objects, whose keys `setNestedSetting` writes one at a time. */
+export type NestedSettingsField =
+	| "branchSummary"
+	| "compaction"
+	| "experiments"
+	| "images"
+	| "localModels"
+	| "markdown"
+	| "retry"
+	| "terminal";
 
 export interface SettingsManagerCreateOptions {
 	projectTrusted?: boolean;
@@ -1451,6 +1463,19 @@ export class SettingsManager {
 	setWarnings(warnings: WarningSettings): void {
 		this.globalSettings.warnings = { ...warnings };
 		this.markModified("warnings");
+		this.save();
+	}
+
+	/** Set one key of an object-valued global setting, such as `compaction.reserveTokens`; undefined removes it. */
+	setNestedSetting(field: NestedSettingsField, key: string, value: unknown): void {
+		// Settings objects are plain JSON; the setting items that call this decide which keys and values are valid.
+		const nested: Record<string, unknown> = {
+			...(this.globalSettings[field] as Record<string, unknown> | undefined),
+		};
+		if (value === undefined) delete nested[key];
+		else nested[key] = value;
+		(this.globalSettings as Record<string, unknown>)[field] = nested;
+		this.markModified(field, key);
 		this.save();
 	}
 }

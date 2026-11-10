@@ -4,7 +4,12 @@ import {
 	createAssistantMessageEventStream,
 } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ollamaContextWindow, ollamaServerUrl, toOllamaModel } from "../src/extensions/local-models/ollama.ts";
+import {
+	configuredOllamaHost,
+	ollamaContextWindow,
+	ollamaServerUrl,
+	toOllamaModel,
+} from "../src/extensions/local-models/ollama.ts";
 import { describeTools, parseToolCalls, toToolCall } from "../src/extensions/local-models/prompted-tools.ts";
 
 function message(content: AssistantMessage["content"], stopReason: AssistantMessage["stopReason"]): AssistantMessage {
@@ -112,6 +117,21 @@ describe("ollama", () => {
 		vi.stubEnv("OLLAMA_CONTEXT_LENGTH", "100000");
 		expect(ollamaContextWindow(tag, undefined)).toBe(100000);
 		expect(ollamaContextWindow({ name: "bielik", details: { context_length: 8192 } }, undefined)).toBe(8192);
+	});
+
+	it("estimates from the context setting below OLLAMA_CONTEXT_LENGTH", () => {
+		const tag = { name: "qwen3.8:27b", details: { context_length: 262144 } };
+		expect(ollamaContextWindow(tag, undefined, undefined, 65536)).toBe(65536);
+		expect(ollamaContextWindow(tag, undefined, 16384, 65536)).toBe(16384);
+		vi.stubEnv("OLLAMA_CONTEXT_LENGTH", "100000");
+		expect(ollamaContextWindow(tag, undefined, undefined, 65536)).toBe(100000);
+	});
+
+	it("takes the server address from OLLAMA_HOST, then the setting", () => {
+		vi.stubEnv("OLLAMA_HOST", "");
+		expect(configuredOllamaHost({ ollamaHost: "http://gpu-box:11434" })).toBe("http://gpu-box:11434");
+		vi.stubEnv("OLLAMA_HOST", "other:11434");
+		expect(configuredOllamaHost({ ollamaHost: "http://gpu-box:11434" })).toBe("other:11434");
 	});
 
 	it("maps capabilities to reasoning, images and thinking levels", () => {

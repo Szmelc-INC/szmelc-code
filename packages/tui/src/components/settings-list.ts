@@ -81,6 +81,16 @@ export class SettingsList implements Component {
 		}
 	}
 
+	/** Whether a submenu currently owns the input. */
+	isSubmenuOpen(): boolean {
+		return this.submenuComponent !== null;
+	}
+
+	/** The text typed into the search field; empty without search. */
+	getSearchQuery(): string {
+		return this.searchInput?.getValue() ?? "";
+	}
+
 	/** Move selection to the item with the given id (no-op if not found). */
 	selectItem(id: string): void {
 		const items = this.searchEnabled ? this.filteredItems : this.items;
