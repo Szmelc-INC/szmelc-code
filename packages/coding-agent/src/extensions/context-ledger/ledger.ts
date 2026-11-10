@@ -20,7 +20,7 @@ export interface Ledger {
 	failed: string[];
 	/** The agent's last message before the cut. */
 	lastWords: string;
-	/** Ledger compactions in a row with nothing new in `done` and no new user message. */
+	/** Ledger compactions in a row with no new changed file, no passing check or commit, and no user message. */
 	idleCompactions: number;
 }
 
@@ -45,7 +45,9 @@ export function foldLedger(fold: LedgerFold): Ledger {
 	const instructions = [...(previous?.instructions ?? [])];
 	const done = [...(previous?.done ?? [])];
 	const failed = [...(previous?.failed ?? [])];
-	const doneBefore = done.length;
+	// Compaction folds model-visible messages, where eviction may have stubbed a failing check's output.
+	const rawResults = toolResultsById(fold.branchEntries);
+	let progressed = userSpokeSinceCompaction(fold.branchEntries);
 	let lastWords = previous?.lastWords ?? "";
 
 	const calls = new Map<string, ToolCall>();
@@ -64,7 +66,7 @@ export function foldLedger(fold: LedgerFold): Ledger {
 			const call = calls.get(message.toolCallId);
 			const changed = changedPath(message, call);
 			if (changed) {
-				addOnce(done, `changed ${changed}`);
+				progressed = addOnce(done, `changed ${changed}`) || progressed;
 				if (!changedSinceCheck.includes(changed)) changedSinceCheck.push(changed);
 				continue;
 			}
@@ -72,8 +74,11 @@ export function foldLedger(fold: LedgerFold): Ledger {
 			if (!check) continue;
 			if (message.isError) {
 				const after = changedSinceCheck.length > 0 ? ` (after changing ${changedSinceCheck.join(", ")})` : "";
-				addOnce(failed, `\`${check}\` failed${after}: ${errorLine(messageText(message.content))}`);
+				const output = messageText((rawResults.get(message.toolCallId) ?? message).content);
+				addOnce(failed, `\`${check}\` failed${after}: ${errorLine(output)}`);
 			} else {
+				// A passing check is progress even when it passed before: the agent keeps a green build.
+				progressed = true;
 				addOnce(done, /\bgit commit\b/.test(check) ? `committed: \`${check}\`` : `passed: \`${check}\``);
 			}
 			changedSinceCheck = [];
@@ -81,7 +86,6 @@ export function foldLedger(fold: LedgerFold): Ledger {
 	}
 	if (fold.note) instructions.push(clip(`(note for this compaction) ${fold.note}`, INSTRUCTION_CHARS));
 
-	const progressed = done.length > doneBefore || userSpokeSinceCompaction(fold.branchEntries);
 	return {
 		kind: LEDGER_KIND,
 		goal,
@@ -118,7 +122,7 @@ export function renderLedger(ledger: Ledger): string {
 	if (ledger.earlierSummary) sections.push(`## Earlier summary\n\n${ledger.earlierSummary}`);
 	if (ledger.instructions.length > 0) {
 		sections.push(
-			`## Later user messages (oldest first)\n\n${ledger.instructions.map((text) => `- ${text}`).join("\n")}`,
+			`## Later user messages (oldest first)\n\n${renderList(ledger.instructions, SHOWN_INSTRUCTIONS, "")}`,
 		);
 	}
 	sections.push(`## Done\n\n${renderList(ledger.done, SHOWN_DONE, "(nothing recorded yet)")}`);
@@ -137,19 +141,31 @@ export function describeToolCall(toolName: string, args: Record<string, unknown>
 	return `${toolName}(${clip(JSON.stringify(args ?? {}), CALL_CHARS)})`;
 }
 
-const INSTRUCTION_CHARS = 2000;
+const INSTRUCTION_CHARS = 600;
 const LAST_WORDS_CHARS = 1500;
 const CALL_CHARS = 200;
-const ERROR_CHARS = 300;
-// The ledger keeps every item; the summary shows the newest ones so it stays small on a 32k window.
-const SHOWN_DONE = 60;
-const SHOWN_FAILED = 40;
+const ERROR_CHARS = 200;
+// The ledger keeps every item; the summary shows the newest ones. On a 32k window the fitted budgets
+// leave about 10k tokens for the system prompt and this summary, and a larger summary compacts every turn.
+const SHOWN_INSTRUCTIONS = 8;
+const SHOWN_DONE = 40;
+const SHOWN_FAILED = 20;
 
 function firstUserText(entries: SessionEntry[]): string {
 	for (const entry of entries) {
 		if (entry.type === "message" && entry.message.role === "user") return messageText(entry.message.content);
 	}
 	return "";
+}
+
+function toolResultsById(entries: SessionEntry[]): Map<string, ToolResultMessage> {
+	const results = new Map<string, ToolResultMessage>();
+	for (const entry of entries) {
+		if (entry.type === "message" && entry.message.role === "toolResult") {
+			results.set(entry.message.toolCallId, entry.message);
+		}
+	}
+	return results;
 }
 
 function userSpokeSinceCompaction(entries: SessionEntry[]): boolean {
@@ -210,8 +226,10 @@ function renderList(items: string[], shown: number, empty: string): string {
 	return hidden > 0 ? [`- (${hidden} older items not shown)`, ...lines].join("\n") : lines.join("\n");
 }
 
-function addOnce(items: string[], item: string): void {
-	if (!items.includes(item)) items.push(item);
+function addOnce(items: string[], item: string): boolean {
+	if (items.includes(item)) return false;
+	items.push(item);
+	return true;
 }
 
 function firstLine(text: string): string {
