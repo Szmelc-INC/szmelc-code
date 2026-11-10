@@ -14,7 +14,7 @@ import {
 import { dirname, join } from "node:path";
 import chalk from "chalk";
 import lockfile from "proper-lockfile";
-import { APP_NAME, getConfigHome, getPackageDir, VERSION } from "./config.ts";
+import { APP_NAME, getConfigHome, getPackageDir } from "./config.ts";
 import { spawnProcess, spawnProcessSync, waitForChildProcess } from "./utils/child-process.ts";
 import { comparePackageVersions } from "./utils/version-check.ts";
 
@@ -75,9 +75,12 @@ export async function runSourceReleaseUpdate(options: SourceReleaseUpdateOptions
 	}
 	linkLauncher(root);
 
-	const from = active ?? VERSION;
-	const direction = (comparePackageVersions(target, from) ?? 0) < 0 ? "Downgraded" : "Switched";
-	console.log(chalk.green(`${direction} ${APP_NAME} from ${from} to ${target}`));
+	if (!active || active === target) {
+		console.log(chalk.green(`Installed ${APP_NAME} ${target}`));
+		return;
+	}
+	const direction = (comparePackageVersions(target, active) ?? 0) < 0 ? "Downgraded" : "Upgraded";
+	console.log(chalk.green(`${direction} ${APP_NAME} from ${active} to ${target}`));
 }
 
 function getSourceRepoRoot(): string {
