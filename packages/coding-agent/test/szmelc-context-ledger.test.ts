@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
 	type CompactionBudget,
 	DEFAULT_COMPACTION_SETTINGS,
+	estimateTokens,
 	fitCompactionSettings,
 	shouldCompact,
 } from "../src/core/compaction/index.ts";
@@ -165,6 +166,43 @@ describe("foldLedger", () => {
 		branch.push(compactionEntry(ledger), messageEntry(user("try the other parser")));
 		ledger = fold(branch, []);
 		expect(ledger.idleCompactions).toBe(0);
+	});
+
+	it("counts a repeated passing check as progress", () => {
+		const branch = [messageEntry(user("goal"))];
+		const work = [call("1", "bash", { command: "npm test" }), result("1", "bash", "ok")];
+		let ledger = fold(branch, work);
+		branch.push(compactionEntry(ledger));
+		ledger = fold(branch, work);
+		expect(ledger.done).toEqual(["passed: `npm test`"]);
+		expect(ledger.idleCompactions).toBe(0);
+	});
+
+	it("reads a failing check's error from the session record when its output was evicted", () => {
+		const raw = result("1", "bash", "AssertionError: expected 2 to be 1", true);
+		const stub = result("1", "bash", `${EVICTED_PREFIX}: $ npm test returned 3000 characters]`, true);
+		const branch = [
+			messageEntry(user("goal")),
+			messageEntry(call("1", "bash", { command: "npm test" })),
+			messageEntry(raw),
+		];
+		const ledger = fold(branch, [call("1", "bash", { command: "npm test" }), stub]);
+		expect(ledger.failed).toEqual(["`npm test` failed: AssertionError: expected 2 to be 1"]);
+	});
+
+	it("renders a long ledger small enough for a 32k window", () => {
+		const ledger: Ledger = {
+			kind: "szmelc-ledger",
+			goal: "goal",
+			instructions: Array.from({ length: 100 }, (_, i) => `instruction ${i} `.repeat(40).slice(0, 600)),
+			done: Array.from({ length: 100 }, (_, i) => `changed src/file-${i}.ts`),
+			failed: Array.from({ length: 100 }, (_, i) => `\`npm test\` failed: ${"AssertionError ".repeat(30)}${i}`),
+			lastWords: "words ".repeat(250),
+			idleCompactions: 0,
+		};
+		const summary = renderLedger(ledger);
+		expect(estimateTokens(user(summary))).toBeLessThan(32_768 * 0.15);
+		expect(summary).toContain("(92 older items not shown)");
 	});
 
 	it("keeps a pre-ledger summary and the /compact note", () => {

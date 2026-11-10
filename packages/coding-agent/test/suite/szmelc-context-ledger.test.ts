@@ -104,6 +104,41 @@ describe("context-ledger extension", () => {
 		expect(requests[0]).toContain(`${EVICTED_PREFIX}: $ dump returned 8000 characters`);
 	});
 
+	it("keeps a failing check's error in the ledger after its output was evicted", async () => {
+		const tool: AgentTool = {
+			name: "bash",
+			label: "Bash",
+			description: "Run a command",
+			parameters: Type.Object({ command: Type.String() }),
+			execute: async (_id, params) => {
+				if ((params as { command: string }).command === "npm test") {
+					throw new Error(`${"log line\n".repeat(400)}AssertionError: expected 2 to be 1`);
+				}
+				return { content: [{ type: "text", text: "x".repeat(8_000) }], details: {} };
+			},
+		};
+		const harness = await createHarness({
+			// Explicit budgets: no automatic compaction folds the failure before eviction stubs it.
+			settings: { ...LEDGER_ON, compaction: { keepRecentTokens: 50, reserveTokens: 100 } },
+			models: [{ id: "local", contextWindow: 8_000 }],
+			tools: [tool],
+			extensionFactories: [createContextLedgerExtension()],
+		});
+		harnesses.push(harness);
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("bash", { command: "npm test" }), { stopReason: "toolUse" }),
+			fauxAssistantMessage(fauxToolCall("bash", { command: "cat big.log" }), { stopReason: "toolUse" }),
+			fauxAssistantMessage(fauxToolCall("bash", { command: "cat big.log" }), { stopReason: "toolUse" }),
+			fauxAssistantMessage("Looking at it."),
+		]);
+		await harness.session.prompt("Make the tests pass.");
+		expect(harness.sessionManager.getBranch().some((entry) => entry.type === "context_edit")).toBe(true);
+
+		const result = await harness.session.compact();
+
+		expect((result.details as Ledger).failed).toEqual(["`npm test` failed: AssertionError: expected 2 to be 1"]);
+	});
+
 	it("stops a run and tells the user after compactions without progress", async () => {
 		let api: ExtensionAPI | undefined;
 		const notifications: string[] = [];
