@@ -4,7 +4,9 @@
  * without native tool calling get tools through the prompt. The CLI loads it as a built-in extension.
  */
 
+import { getAgentDir } from "../../config.ts";
 import type { ExtensionFactory } from "../../core/extensions/types.ts";
+import { type LocalModelsSettings, SettingsManager } from "../../core/settings-manager.ts";
 import {
 	configuredOllamaHost,
 	createOllamaProvider,
@@ -26,8 +28,15 @@ const SMALL_CONTEXT = 16384;
 
 export function createLocalModelsExtension(): ExtensionFactory {
 	return async (pi) => {
-		const settings = () => pi.getSettings().localModels ?? {};
-		const startup = settings();
+		// pi.getSettings() works only once a session runs; until then the global settings file decides.
+		const startup: LocalModelsSettings =
+			SettingsManager.create(process.cwd(), getAgentDir(), { projectTrusted: false }).getSettings().localModels ??
+			{};
+		let sessionStarted = false;
+		pi.on("session_start", () => {
+			sessionStarted = true;
+		});
+		const settings = (): LocalModelsSettings => (sessionStarted ? (pi.getSettings().localModels ?? {}) : startup);
 		const ollama = createOllamaProvider(settings);
 		const backends = [...(startup.lmStudio === false ? [] : [LM_STUDIO]), ...(startup.vllm === false ? [] : [VLLM])];
 		const locals = backends.map((backend) => ({
