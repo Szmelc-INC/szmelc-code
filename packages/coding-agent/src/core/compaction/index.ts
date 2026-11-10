@@ -3,5 +3,6 @@
  */
 
 export * from "./branch-summarization.ts";
+export * from "./budget.ts";
 export * from "./compaction.ts";
 export * from "./utils.ts";

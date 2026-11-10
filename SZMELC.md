@@ -97,14 +97,26 @@ Ustawienia lokalnych serwerów są w `/settings`, zakładka **Local models** (kl
 
 Pozycja „Refresh model list” czyta katalogi serwerów od nowa.
 
+**Budżety kompakcji a małe okno.** Domyślne `reserveTokens` (16384) i `keepRecentTokens` (20000) są liczone pod okna 200k. Na 32k zostawały po kompakcji większe niż próg, więc kompakcja odpalała co turę. szmelc skaluje teraz domyślne wartości tak, żeby razem zajmowały najwyżej połowę okna modelu (dla 32k: ok. 7,3k + 9k). Wartości wpisane ręcznie (także w `compaction.modelOverrides`) zostają; jeśli się nie mieszczą, szmelc ostrzega przy wyborze modelu.
+
 Profil `default` startuje z `ollama/qwen3.8:27b` i motywem `szmelc`. Telemetria instalacji jest domyślnie wyłączona. Self-update przez npm i komunikat o nowej wersji pi są wyłączone, bo dotyczyłyby upstreamowego pi. Aktualizacja szmelca: `git pull` w checkoucie.
 
 ## Interfejs
 
 - **`/settings`** ma zakładki: General, Interface, Models, Context, Network, Local models, Experiments. Tab / Shift+Tab (albo strzałki → / ←) przełączają zakładki (skróty `app.settings.nextTab` i `app.settings.previousTab` w `keybindings.json`). Wpisanie znaku przeszukuje wszystkie zakładki naraz, Esc wraca do zakładek. Poza ustawieniami z pi są tu też te, które wcześniej były tylko w `settings.json`: domyślny poziom myślenia, budżety kompakcji (`reserveTokens`, `keepRecentTokens`), pytanie o podsumowanie gałęzi, ponawianie zapytań, wcięcie bloków kodu i możliwości terminala (te ostatnie po restarcie).
 - **`/theme`** otwiera wybór motywu z podglądem na żywo (także tryb automatyczny: osobny motyw dla jasnego i ciemnego terminala). `/theme <nazwa>` albo `/theme jasny/ciemny` ustawia motyw od razu.
-- **`/experiments`** włącza i wyłącza funkcje eksperymentalne. Stan jest w `settings.json` pod `experiments` (`{"<id>": true}`); rozszerzenia czytają go przez `pi.getSettings()`. Na razie lista jest pusta.
+- **`/experiments`** włącza i wyłącza funkcje eksperymentalne. Stan jest w `settings.json` pod `experiments` (`{"<id>": true}`); rozszerzenia czytają go przez `pi.getSettings()`. Lista: `context-ledger` (niżej).
 - Motyw `szmelc` ma akcent `#2a7a7a` i osobne kolory dla nagłówków, kodu, linków, cytatów i ról składni. Nagłówek startowy i `szmelc --help` pokazują logo; pomoc jest kolorowana tylko w terminalu (`| cat` i `NO_COLOR` dają czysty tekst).
+
+## Nieskończony kontekst (eksperyment `context-ledger`)
+
+Cel: lokalny model (np. `qwen3.8:27b` na 32k) pracuje nad jednym zadaniem dowolnie długo, bez ręcznego `/compact` i bez gubienia ustaleń przy kolejnych streszczeniach. Włączenie: `/experiments` → „Endless context (ledger)” albo `"experiments": {"context-ledger": true}` w `settings.json`. Działa od razu, bez restartu. Wyłączony nic nie zmienia.
+
+- **Ledger zamiast streszczenia.** Kompakcja (automatyczna i `/compact`) nie woła modelu. szmelc dopisuje wycinane wiadomości do ledgera i wstawia go jako podsumowanie. Ledger ma: cel (pierwsza wiadomość użytkownika, dosłownie), późniejsze wiadomości użytkownika, „zrobione” z dowodem (zmieniony plik, zielony test/build/check, commit), nieudane podejścia (czerwony test/build z plikami zmienionymi przed nim i linią błędu) i ostatnią wypowiedź agenta. Wpisy tylko przybywają, więc historia porażek nie ginie przy kolejnych kompakcjach. Linia błędu pochodzi z zapisu sesji, więc przetrwa też ewikcję wyniku. Podsumowanie pokazuje najnowsze wpisy (8 wiadomości, 40 „zrobione”, 20 porażek), żeby zmieściło się w małym oknie; starsze zostają w ledgerze. Ledger jest zapisany w `details` wpisu kompakcji w pliku sesji, więc `/tree` i forki widzą swój własny ledger. Notatka z `/compact <tekst>` trafia do ledgera.
+- **Ewikcja wyników narzędzi.** Gdy kontekst przekroczy 60% okna, stare wyniki narzędzi (dłuższe niż 1000 znaków, poza świeżym ogonem 25% okna) są podmieniane jednym pakietem na krótką notkę: jakie narzędzie, jakie argumenty, ile znaków. Model może wywołać narzędzie jeszcze raz. To zwykłe wpisy `context_edit`, widoczne w `/tree`; zostają po wyłączeniu eksperymentu. Pakietowanie zmienia kontekst rzadko, co ma znaczenie dla modeli z rekurencyjnym stanem (Gated DeltaNet), które po każdej zmianie przeliczają kontekst od miejsca zmiany.
+- **Stop przy braku postępu.** Po 3 kompakcjach z rzędu bez nowo zmienionego pliku, bez zielonego sprawdzenia lub commitu i bez nowej wiadomości użytkownika szmelc przerywa przebieg i prosi o decyzję. Każda wiadomość użytkownika zeruje licznik.
+
+Czego nie ma (świadomie): opisu przebiegu pisanego przez osobny mały model (ledger jest w całości deterministyczny) i ustawień progów (stałe w `extensions/context-ledger/`).
 
 ## Profil `cc`: zgodność z Claude Code
 

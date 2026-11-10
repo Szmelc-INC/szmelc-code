@@ -14,7 +14,16 @@ export interface Experiment {
  * Every experimental feature. A feature reads its state with `isExperimentEnabled`; extensions pass
  * `pi.getSettings()`, which reflects a toggle at once.
  */
-export const EXPERIMENTS: readonly Experiment[] = [];
+export const EXPERIMENTS: readonly Experiment[] = [
+	{
+		id: "context-ledger",
+		label: "Endless context (ledger)",
+		description:
+			"Compaction rebuilds context from a work ledger without calling the model, old tool output is " +
+			"swapped for stubs, and work stops after compactions without progress.",
+		enabledByDefault: false,
+	},
+];
 
 /** Whether an experimental feature is on: the user's choice, else the feature's default. */
 export function isExperimentEnabled(settings: Pick<Settings, "experiments">, id: string): boolean {
