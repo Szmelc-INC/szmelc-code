@@ -25,6 +25,7 @@ import {
 	type TuiMode,
 	type WarningSettings,
 } from "../../../core/settings-manager.ts";
+import { type ExtraSettingItem, TabbedSettings } from "../../../szmelc/settings-tabs.ts";
 import {
 	getSettingsListTheme,
 	parseAutoThemeSetting,
@@ -101,6 +102,8 @@ export interface SettingsConfig {
 	fullscreenCopyOnSelect: boolean;
 	fullscreenWheelScrollLines: WheelScrollLines;
 	warnings: WarningSettings;
+	/** Settings szmelc adds, each with its tab and its own change handler. */
+	extraItems?: readonly ExtraSettingItem[];
 }
 
 export interface SettingsCallbacks {
@@ -254,9 +257,10 @@ function defaultAutomaticThemes(
 	return { lightTheme: themeName, darkTheme: themeName };
 }
 
-class ThemeSubmenu extends Container {
+/** Theme picker with live preview: one theme, or separate light and dark themes in automatic mode. */
+export class ThemeSubmenu extends Container {
 	private inputComponent: Component | undefined;
-	private readonly callbacks: SettingsCallbacks;
+	private readonly callbacks: Pick<SettingsCallbacks, "onThemePreview">;
 	private readonly availableThemes: string[];
 	private readonly terminalTheme: TerminalTheme;
 	private readonly onDone: (selectedValue?: string) => void;
@@ -270,7 +274,7 @@ class ThemeSubmenu extends Container {
 		currentThemeSetting: string,
 		terminalTheme: TerminalTheme,
 		availableThemes: string[],
-		callbacks: SettingsCallbacks,
+		callbacks: Pick<SettingsCallbacks, "onThemePreview">,
 		onDone: (selectedValue?: string) => void,
 	) {
 		super();
@@ -466,7 +470,7 @@ class ThemeSubmenu extends Container {
  * Main settings selector component.
  */
 export class SettingsSelectorComponent extends Container {
-	private settingsList: SettingsList;
+	private settingsList: TabbedSettings;
 
 	constructor(config: SettingsConfig, callbacks: SettingsCallbacks) {
 		super();
@@ -878,8 +882,9 @@ export class SettingsSelectorComponent extends Container {
 		// Add borders
 		this.addChild(new DynamicBorder());
 
-		this.settingsList = new SettingsList(
+		this.settingsList = new TabbedSettings(
 			items,
+			config.extraItems ?? [],
 			10,
 			getSettingsListTheme(),
 			(id, newValue) => {
@@ -996,14 +1001,13 @@ export class SettingsSelectorComponent extends Container {
 				}
 			},
 			callbacks.onCancel,
-			{ enableSearch: true },
 		);
 
 		this.addChild(this.settingsList);
 		this.addChild(new DynamicBorder());
 	}
 
-	getSettingsList(): SettingsList {
+	getSettingsList(): TabbedSettings {
 		return this.settingsList;
 	}
 }
