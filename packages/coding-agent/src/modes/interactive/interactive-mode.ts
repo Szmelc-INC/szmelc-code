@@ -124,7 +124,10 @@ import { withBuiltInRenderers } from "../../core/tools/renderers/index.ts";
 import type { TruncationResult } from "../../core/tools/truncate.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../../core/trust-manager.ts";
 import { getUsageCostBreakdown } from "../../core/usage-totals.ts";
+import { LOCAL_MODEL_PROVIDER_IDS } from "../../extensions/local-models/index.ts";
 import { addMcpServerConfig, loadMcpConfig } from "../../extensions/mcp/config.ts";
+import { ExperimentsSelector } from "../../szmelc/experiments-selector.ts";
+import { szmelcSettingItems } from "../../szmelc/settings-items.ts";
 import { getChangelogPath, getNewEntries, normalizeChangelogLinks, parseChangelog } from "../../utils/changelog.ts";
 import { copyToClipboard, readClipboardFilePaths, readClipboardText } from "../../utils/clipboard.ts";
 import { extensionForImageMimeType, readClipboardImage } from "../../utils/clipboard-image.ts";
@@ -168,7 +171,7 @@ import { appLogoHeader, appWordmark, piLogoLines, supportsPiLogo } from "./compo
 import { createLoginMenuSelector } from "./components/radius-login-selector.ts";
 import { ScopedModelsSelectorComponent } from "./components/scoped-models-selector.ts";
 import { SessionSelectorComponent } from "./components/session-selector.ts";
-import { SettingsSelectorComponent } from "./components/settings-selector.ts";
+import { SettingsSelectorComponent, ThemeSubmenu } from "./components/settings-selector.ts";
 import { SkillInvocationMessageComponent } from "./components/skill-invocation-message.ts";
 import {
 	BranchSummaryStatusIndicator,
@@ -3284,6 +3287,23 @@ export class InteractiveMode {
 				this.editor.setText("");
 				return;
 			}
+			if (text === "/experiments") {
+				this.editor.setText("");
+				this.showSelector((done) => {
+					const selector = new ExperimentsSelector(this.settingsManager, () => {
+						done();
+						this.ui.requestRender();
+					});
+					return { component: selector, focus: selector };
+				});
+				return;
+			}
+			if (text === "/theme" || text.startsWith("/theme ")) {
+				const themeSetting = text.startsWith("/theme ") ? text.slice(7).trim() : undefined;
+				this.editor.setText("");
+				this.handleThemeCommand(themeSetting);
+				return;
+			}
 			if (text === "/scoped-models") {
 				this.editor.setText("");
 				await this.showModelsSelector();
@@ -5070,6 +5090,10 @@ export class InteractiveMode {
 					fullscreenCopyOnSelect: this.settingsManager.getFullscreenCopyOnSelect(),
 					fullscreenWheelScrollLines: this.settingsManager.getFullscreenWheelScrollLines(),
 					warnings: this.settingsManager.getWarnings(),
+					extraItems: szmelcSettingItems({
+						settingsManager: this.settingsManager,
+						refreshLocalModels: () => this.refreshLocalModels(),
+					}),
 				},
 				{
 					onAutoCompactChange: (enabled) => {
@@ -5275,6 +5299,60 @@ export class InteractiveMode {
 		}
 
 		this.selectThinkingLevel(level, false);
+	}
+
+	private refreshLocalModels(): void {
+		this.showStatus("Refreshing local models…");
+		void this.session.modelRuntime
+			.refresh({ providers: [...LOCAL_MODEL_PROVIDER_IDS], signal: AbortSignal.timeout(15_000) })
+			.then((result) => {
+				this.showStatus(result.errors.size > 0 ? "Local models: refresh failed" : "Local models refreshed");
+				this.updateAvailableProviderCount();
+				this.footer.invalidate();
+				this.ui.requestRender();
+			})
+			.catch(() => this.showStatus("Local models: refresh failed"));
+	}
+
+	private handleThemeCommand(themeSetting?: string): void {
+		if (!themeSetting) {
+			this.showThemeSelector();
+			return;
+		}
+		const available = getAvailableThemes();
+		const unknown = themeSetting.split("/").filter((name) => !available.includes(name));
+		if (unknown.length > 0 || themeSetting.split("/").length > 2) {
+			this.showError(`Unknown theme "${themeSetting}". Available themes: ${available.join(", ")}.`);
+			return;
+		}
+		this.applyThemeSetting(themeSetting);
+	}
+
+	private applyThemeSetting(themeSetting: string): void {
+		this.settingsManager.setTheme(themeSetting);
+		this.themeController.setThemeSetting(themeSetting);
+		this.showStatus(`Theme: ${themeSetting}`);
+	}
+
+	private showThemeSelector(): void {
+		this.showSelector((done) => {
+			const submenu = new ThemeSubmenu(
+				this.themeController.getThemeSelection() || SYSTEM_THEME_NAME,
+				this.themeController.getTerminalTheme(),
+				getAvailableThemes(),
+				{ onThemePreview: (themeName) => this.themeController.preview(themeName) },
+				(themeSetting) => {
+					if (themeSetting) this.applyThemeSetting(themeSetting);
+					done();
+					this.ui.requestRender();
+				},
+			);
+			const component = new Container();
+			component.addChild(new DynamicBorder());
+			component.addChild(submenu);
+			component.addChild(new DynamicBorder());
+			return { component, focus: submenu };
+		});
 	}
 
 	private selectThinkingLevel(level: ThinkingLevel, persist: boolean): void {

@@ -366,6 +366,14 @@
     "app.tree.filter.cycleBackward": {
       "$ref": "#/$defs/KeybindingValue",
       "description": "Tree filter: cycle backward"
+    },
+    "app.settings.nextTab": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Settings: next tab"
+    },
+    "app.settings.previousTab": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Settings: previous tab"
     }
   },
   "additionalProperties": {

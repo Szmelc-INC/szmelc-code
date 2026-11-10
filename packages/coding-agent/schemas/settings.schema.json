@@ -648,6 +648,57 @@
         }
       }
     },
+    "localModels": {
+      "type": "object",
+      "properties": {
+        "ollamaHost": {
+          "type": "string",
+          "description": "Ollama server address; OLLAMA_HOST and a /login credential take precedence."
+        },
+        "ollamaContextLength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Context assumed for Ollama models that are not loaded yet; 0 uses the default estimate. OLLAMA_CONTEXT_LENGTH takes precedence."
+        },
+        "smallContextWarning": {
+          "type": "boolean",
+          "description": "Warn when an Ollama model runs with too little context for an agent.",
+          "default": true
+        },
+        "refreshAfterRun": {
+          "type": "boolean",
+          "description": "Re-read the context of the Ollama model after each run; Ollama reports it once loaded.",
+          "default": true
+        },
+        "startupProbeMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How long startup waits for local model servers.",
+          "default": 1000
+        },
+        "lmStudio": {
+          "type": "boolean",
+          "description": "Look for an LM Studio server.",
+          "default": true
+        },
+        "vllm": {
+          "type": "boolean",
+          "description": "Look for a vLLM server.",
+          "default": true
+        }
+      }
+    },
+    "experiments": {
+      "type": "object",
+      "patternProperties": {
+        "^.*$": {
+          "type": "boolean"
+        }
+      },
+      "description": "Experimental features switched on or off with /experiments, keyed by feature id."
+    },
     "sessionDir": {
       "type": "string",
       "description": "Custom session storage directory, in the same format as the --session-dir CLI flag."
