@@ -249,7 +249,7 @@ export class TabbedSettings implements Component {
 	private tabHint(): string {
 		const next = keyDisplayText("app.settings.nextTab");
 		const previous = keyDisplayText("app.settings.previousTab");
-		return `${previous} / ${next} to switch tabs · type to search all tabs`;
+		return `${next} next tab · ${previous} previous tab · type to search all tabs`;
 	}
 }
 
