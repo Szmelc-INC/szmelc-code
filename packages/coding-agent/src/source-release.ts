@@ -125,26 +125,30 @@ function readActiveVersion(root: string): string | undefined {
 
 async function installRelease(repoRoot: string, root: string, version: string, force: boolean): Promise<void> {
 	const releaseDir = join(root, "releases", version);
-	if (existsSync(releaseDir)) {
-		if (!force) {
-			verifyRelease(releaseDir, version);
-			return;
-		}
-		removeRelease(repoRoot, releaseDir);
+	if (existsSync(releaseDir) && !force) {
+		verifyRelease(releaseDir, version);
+		return;
 	}
 
+	// Build beside the installed copy so a failed reinstall (offline hydrate, npm error) leaves it running.
+	const stageDir = join(root, "releases", `.staging-${version}-${process.pid}`);
 	console.log(chalk.dim(`Installing ${APP_NAME} ${version} into ${releaseDir}...`));
-	const added = git(repoRoot, ["worktree", "add", "--detach", releaseDir, `${RELEASE_TAG_PREFIX}${version}`]);
+	const added = git(repoRoot, ["worktree", "add", "--detach", stageDir, `${RELEASE_TAG_PREFIX}${version}`]);
 	if (added.status !== 0) {
 		throw new Error(`git worktree add failed: ${added.stderr.trim()}`);
 	}
 	try {
-		await runNpm(releaseDir, ["ci", "--ignore-scripts", "--no-fund", "--no-audit", "--loglevel=error"]);
-		await runNpm(releaseDir, ["run", "--silent", "hydrate:model-data"]);
-		verifyRelease(releaseDir, version);
+		await runNpm(stageDir, ["ci", "--ignore-scripts", "--no-fund", "--no-audit", "--loglevel=error"]);
+		await runNpm(stageDir, ["run", "--silent", "hydrate:model-data"]);
+		verifyRelease(stageDir, version);
 	} catch (error: unknown) {
-		removeRelease(repoRoot, releaseDir);
+		removeRelease(repoRoot, stageDir);
 		throw error;
+	}
+	if (existsSync(releaseDir)) removeRelease(repoRoot, releaseDir);
+	const moved = git(repoRoot, ["worktree", "move", stageDir, releaseDir]);
+	if (moved.status !== 0) {
+		throw new Error(`git worktree move failed: ${moved.stderr.trim()}`);
 	}
 }
 
