@@ -1,0 +1,149 @@
+{
+  "generatedBy": "scripts/generate-szmelc-stubs.mjs",
+  "note": "Modules absent from the leaked snapshot, stubbed so the module graph loads. See docs/SZMELC-FUSE.md.",
+  "modules": {
+    "src/ink/global.d.ts": {
+      "importers": [
+        "src/ink/components/Box.tsx",
+        "src/ink/components/ScrollBox.tsx"
+      ],
+      "symbols": [],
+      "hasDefault": false
+    }
+  },
+  "packages": {
+    "@ant/claude-for-chrome-mcp": {
+      "stub": "src/shims/pkg-stubs/_ant_claude-for-chrome-mcp.ts",
+      "importers": [
+        "src/services/mcp/client.ts",
+        "src/skills/bundled/claudeInChrome.ts",
+        "src/utils/claudeInChrome/mcpServer.ts",
+        "src/utils/claudeInChrome/setup.ts"
+      ],
+      "symbols": [
+        "BROWSER_TOOLS",
+        "ClaudeForChromeContext",
+        "Logger",
+        "PermissionMode",
+        "createClaudeForChromeMcpServer"
+      ]
+    },
+    "@ant/computer-use-input": {
+      "stub": "src/shims/pkg-stubs/_ant_computer-use-input.ts",
+      "importers": [
+        "src/utils/computerUse/inputLoader.ts"
+      ],
+      "symbols": [
+        "ComputerUseInput",
+        "ComputerUseInputAPI"
+      ]
+    },
+    "@ant/computer-use-mcp": {
+      "stub": "src/shims/pkg-stubs/_ant_computer-use-mcp.ts",
+      "importers": [
+        "src/components/permissions/ComputerUseApproval/ComputerUseApproval.tsx",
+        "src/utils/computerUse/executor.ts",
+        "src/utils/computerUse/gates.ts",
+        "src/utils/computerUse/hostAdapter.ts",
+        "src/utils/computerUse/mcpServer.ts",
+        "src/utils/computerUse/setup.ts",
+        "src/utils/computerUse/wrapper.tsx"
+      ],
+      "symbols": [
+        "API_RESIZE_PARAMS",
+        "ComputerExecutor",
+        "ComputerUseHostAdapter",
+        "ComputerUseSessionContext",
+        "CoordinateMode",
+        "CuCallToolResult",
+        "CuPermissionRequest",
+        "CuPermissionResponse",
+        "CuSubGates",
+        "DEFAULT_GRANT_FLAGS",
+        "DisplayGeometry",
+        "FrontmostApp",
+        "InstalledApp",
+        "Logger",
+        "ResolvePrepareCaptureResult",
+        "RunningApp",
+        "ScreenshotDims",
+        "ScreenshotResult",
+        "bindSessionContext",
+        "buildComputerUseTools",
+        "createComputerUseMcpServer",
+        "getSentinelCategory",
+        "targetImageSize"
+      ]
+    },
+    "@ant/computer-use-swift": {
+      "stub": "src/shims/pkg-stubs/_ant_computer-use-swift.ts",
+      "importers": [
+        "src/utils/computerUse/swiftLoader.ts"
+      ],
+      "symbols": [
+        "ComputerUseAPI"
+      ]
+    },
+    "@anthropic-ai/sandbox-runtime": {
+      "stub": "src/shims/pkg-stubs/_anthropic-ai_sandbox-runtime.ts",
+      "importers": [
+        "src/utils/sandbox/sandbox-adapter.ts"
+      ],
+      "symbols": [
+        "FsReadRestrictionConfig",
+        "FsWriteRestrictionConfig",
+        "IgnoreViolationsConfig",
+        "NetworkHostPattern",
+        "NetworkRestrictionConfig",
+        "SandboxAskCallback",
+        "SandboxDependencyCheck",
+        "SandboxManager",
+        "SandboxRuntimeConfig",
+        "SandboxRuntimeConfigSchema",
+        "SandboxViolationEvent",
+        "SandboxViolationStore"
+      ]
+    },
+    "audio-capture-napi": {
+      "stub": "src/shims/pkg-stubs/audio-capture-napi.ts",
+      "importers": [
+        "src/services/voice.ts"
+      ],
+      "symbols": []
+    },
+    "color-diff-napi": {
+      "stub": "src/shims/pkg-stubs/color-diff-napi.ts",
+      "importers": [
+        "src/components/StructuredDiff/colorDiff.ts"
+      ],
+      "symbols": [
+        "ColorDiff",
+        "ColorFile",
+        "SyntaxTheme",
+        "getSyntaxTheme"
+      ]
+    },
+    "image-processor-napi": {
+      "stub": "src/shims/pkg-stubs/image-processor-napi.ts",
+      "importers": [
+        "src/tools/FileReadTool/imageProcessor.ts",
+        "src/utils/imagePaste.ts"
+      ],
+      "symbols": []
+    },
+    "modifiers-napi": {
+      "stub": "src/shims/pkg-stubs/modifiers-napi.ts",
+      "importers": [
+        "src/utils/modifiers.ts"
+      ],
+      "symbols": []
+    },
+    "url-handler-napi": {
+      "stub": "src/shims/pkg-stubs/url-handler-napi.ts",
+      "importers": [
+        "src/utils/deepLink/protocolHandler.ts"
+      ],
+      "symbols": []
+    }
+  }
+}
