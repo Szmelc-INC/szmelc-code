@@ -114,11 +114,27 @@ import {
   type PluginSource,
 } from './schemas.js'
 import {
+
   convertDirectoryToZipInPlace,
   extractZipToDirectory,
   getSessionPluginCachePath,
   isPluginZipCacheEnabled,
 } from './zipCache.js'
+
+// szmelc: ZCode ecosystem compat — recognize .zcode-plugin/ and
+// .codex-plugin/ manifest directories (ZCode recognizes .claude-plugin
+// itself, so interop is bidirectional). See docs/AMALGAM.md.
+const PLUGIN_MANIFEST_DIRS = ['.claude-plugin', '.zcode-plugin', '.codex-plugin']
+
+export async function resolvePluginManifestPath(pluginPath: string): Promise<string> {
+  for (const dir of PLUGIN_MANIFEST_DIRS) {
+    const candidate = join(pluginPath, dir, 'plugin.json')
+    if (await pathExists(candidate)) return candidate
+  }
+  // Default to the canonical location (loadPluginManifest reports a
+  // consistent "not found" error for it).
+  return join(pluginPath, '.claude-plugin', 'plugin.json')
+}
 
 /**
  * Get the path where plugin cache is stored
@@ -976,7 +992,7 @@ export async function cachePlugin(
     throw error
   }
 
-  const manifestPath = join(tempPath, '.claude-plugin', 'plugin.json')
+  const manifestPath = await resolvePluginManifestPath(tempPath)
   const legacyManifestPath = join(tempPath, 'plugin.json')
   let manifest: PluginManifest
 
@@ -1351,12 +1367,14 @@ export async function createPluginFromPath(
   enabled: boolean,
   fallbackName: string,
   strict = true,
+
 ): Promise<{ plugin: LoadedPlugin; errors: PluginError[] }> {
   const errors: PluginError[] = []
 
   // Step 1: Load or create the plugin manifest
   // This provides metadata about the plugin (name, version, etc.)
-  const manifestPath = join(pluginPath, '.claude-plugin', 'plugin.json')
+
+  const manifestPath = await resolvePluginManifestPath(pluginPath)
   const manifest = await loadPluginManifest(manifestPath, fallbackName, source)
 
   // Step 2: Create the base plugin object
@@ -2227,11 +2245,7 @@ async function loadPluginFromMarketplaceEntry(
     // Always copy local plugins to versioned cache
     try {
       // Try to load manifest from plugin directory to check for version field first
-      const manifestPath = join(
-        sourcePluginPath,
-        '.claude-plugin',
-        'plugin.json',
-      )
+      const manifestPath = await resolvePluginManifestPath(sourcePluginPath)
       let pluginManifest: PluginManifest | undefined
       try {
         pluginManifest = await loadPluginManifest(
@@ -3300,4 +3314,3 @@ export function cachePluginSettings(plugins: LoadedPlugin[]): void {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
-

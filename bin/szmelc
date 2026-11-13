@@ -4,6 +4,9 @@
 #   szmelc [args...]            CC engine (default; Claude-Code-derived)
 #   szmelc --pi [args...]       pi-based engine (profiles, local-first models)
 #   szmelc --with-router ...    run the CC engine through szmelc-router
+#   szmelc --preset glm|deepseek|qwen|openrouter|ollama|auto
+#                               wire the CC engine to a model source (AMALGAM)
+#   szmelc models               list router models + presets
 #   szmelc router <cmd>         manage the szmelc-router daemon
 #
 # Put it on PATH with a symlink:
@@ -102,6 +105,80 @@ run_cc_engine() {
            "$CC_ENGINE/src/entrypoints/cli.tsx" "$@"
 }
 
+# ── harness presets (docs/AMALGAM.md) ────────────────────────────────────────
+# Each preset wires the CC engine to a model source, ZCode-GLM style.
+#   glm       – Z.ai GLM Coding Plan, Anthropic protocol, direct (like ZCode)
+#   deepseek / qwen / openrouter / ollama – via szmelc-router
+#   auto      – first preset whose API key is present (default)
+
+preset_glm() {
+  command -v curl >/dev/null 2>&1 || true
+  [ -n "${ZAI_API_KEY:-}" ] || die "glm preset needs ZAI_API_KEY (Z.ai / GLM Coding Plan key)"
+  export ANTHROPIC_BASE_URL="https://api.z.ai/api/anthropic"
+  export ANTHROPIC_AUTH_TOKEN="$ZAI_API_KEY"
+  export ANTHROPIC_MODEL="${SZMELC_GLM_MODEL:-glm-4.6}"
+  unset ANTHROPIC_API_KEY
+  note "preset glm: $ANTHROPIC_BASE_URL model=$ANTHROPIC_MODEL"
+}
+
+preset_via_router() { # $1 = model id
+  router_start
+  export ANTHROPIC_BASE_URL="$ROUTER_URL"
+  export ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY:-szmelc-router}"
+  unset ANTHROPIC_AUTH_TOKEN
+  export ANTHROPIC_MODEL="$1"
+  note "preset: $ANTHROPIC_BASE_URL model=$ANTHROPIC_MODEL"
+}
+
+preset_deepseek() {
+  [ -n "${DEEPSEEK_API_KEY:-}" ] || die "deepseek preset needs DEEPSEEK_API_KEY"
+  preset_via_router "deepseek/deepseek-chat"
+}
+
+preset_qwen() {
+  [ -n "${QWEN_API_KEY:-}${DASHSCOPE_API_KEY:-}${MODELSCOPE_API_KEY:-}" ] \
+    || die "qwen preset needs QWEN_API_KEY or DASHSCOPE_API_KEY (or MODELSCOPE_API_KEY)"
+  preset_via_router "alibaba/qwen3-coder-plus"
+}
+
+preset_openrouter() {
+  [ -n "${OPENROUTER_API_KEY:-}" ] || die "openrouter preset needs OPENROUTER_API_KEY"
+  preset_via_router "${SZMELC_OPENROUTER_MODEL:-openrouter/deepseek/deepseek-r1:free}"
+}
+
+preset_ollama() {
+  router_start
+  local model
+  model="$(curl -fsS --max-time 5 http://127.0.0.1:11434/api/tags 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(j.models?.[0]?.name||"")}catch{console.log("")}}')" || true
+  if [ -n "$model" ]; then
+    preset_via_router "ollama/$model"
+  else
+    preset_via_router "ollama/llama3.2:3b"
+    note "warning: Ollama not reachable; defaulting to ollama/llama3.2:3b"
+  fi
+}
+
+preset_auto() {
+  if [ -n "${ZAI_API_KEY:-}" ]; then preset_glm;
+  elif [ -n "${DEEPSEEK_API_KEY:-}" ]; then preset_deepseek;
+  elif [ -n "${QWEN_API_KEY:-}${DASHSCOPE_API_KEY:-}" ]; then preset_qwen;
+  elif [ -n "${OPENROUTER_API_KEY:-}" ]; then preset_openrouter;
+  else preset_ollama; fi
+}
+
+models_cmd() {
+  [ -x "$ROUTER_BIN" ] || build_router
+  if router_health; then
+    echo "szmelc-router models ($ROUTER_URL):"
+    curl -fsS --max-time 10 "$ROUTER_URL/v1/models" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);(j.data||[]).forEach(m=>console.log("  "+m.id))}catch{console.log("  (parse error)")}})'
+  else
+    echo "router not running — start it with: szmelc router start"
+  fi
+  echo
+  echo "presets: glm deepseek qwen openrouter ollama auto   (szmelc --preset <name>)"
+}
+
+
 run_pi_engine() {
   # --import takes a module specifier, so pass the resolver as a file URL (raw paths break on #, ?, %).
   RESOLVER_URL="$(node -p 'require("node:url").pathToFileURL(process.argv[1]).href' "$PI_ENGINE/src/experimental/source-resolver.ts")"
@@ -111,6 +188,7 @@ run_pi_engine() {
 # ── dispatcher arg parsing ───────────────────────────────────────────────────
 
 ENGINE="cc"
+PRESET=""
 WITH_ROUTER=0
 ARGS=()
 
@@ -120,12 +198,29 @@ while [ $# -gt 0 ]; do
     --cc)          ENGINE="cc"; shift ;;
     --with-router) WITH_ROUTER=1; shift ;;
     router)        shift; router_cmd "$@"; exit $? ;;
+    --preset)      shift; PRESET="${1:-}"; shift ;;
+    --preset=*)    PRESET="${1#--preset=}"; shift ;;
+    models)        shift; models_cmd; exit 0 ;;
     --)            shift; ARGS+=("$@"); break ;;
     *)             ARGS+=("$1"); shift ;;
   esac
 done
 
 export WITH_ROUTER
+
+# Apply preset env (presets are CC-engine-only; --pi keeps its own profiles).
+if [ -n "${PRESET:-}" ]; then
+  if [ "$ENGINE" != "cc" ]; then die "--preset works with the CC engine (default); --pi uses profiles"; fi
+  case "$PRESET" in
+    glm)        preset_glm ;;
+    deepseek)   preset_deepseek ;;
+    qwen)       preset_qwen ;;
+    openrouter) preset_openrouter ;;
+    ollama)     preset_ollama ;;
+    auto)       preset_auto ;;
+    *)          die "unknown preset '$PRESET' (glm deepseek qwen openrouter ollama auto)" ;;
+  esac
+fi
 
 case "$ENGINE" in
   cc) run_cc_engine "${ARGS[@]+"${ARGS[@]}"}" ;;

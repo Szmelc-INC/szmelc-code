@@ -1,5 +1,6 @@
 import { feature } from 'bun:bundle'
 import { statSync } from 'fs'
+import { zcodeProjectSubdirs, zcodeUserSubdirs } from './zcodeCompat.js'
 import { lstat, readdir, readFile, realpath, stat } from 'fs/promises'
 import memoize from 'lodash-es/memoize.js'
 import { homedir } from 'os'
@@ -264,6 +265,18 @@ export function getProjectDirsUpToHome(
       if (!isFsInaccessible(e)) throw e
     }
 
+    // szmelc: ZCode ecosystem scopes (.zcode, .agents) at the same level.
+    // ZCode itself ranks user scope above workspace; within one level this
+    // preserves the .claude > .zcode > .agents order used by ZCode discovery.
+    for (const zcodeSubdir of zcodeProjectSubdirs(current, subdir)) {
+      try {
+        statSync(zcodeSubdir)
+        dirs.push(zcodeSubdir)
+      } catch (e: unknown) {
+        if (!isFsInaccessible(e)) throw e
+      }
+    }
+
     // Stop after processing the git root directory - this prevents commands from parent
     // directories outside the repository from appearing in the project
     if (
@@ -334,6 +347,9 @@ export const loadMarkdownFilesForSubdir = memoize(
       }
     }
 
+    // szmelc: ZCode ecosystem user scopes (see docs/AMALGAM.md).
+    const zcodeUserDirs = zcodeUserSubdirs(subdir)
+
     const [managedFiles, userFiles, projectFilesNested] = await Promise.all([
       // Always load managed (policy settings)
       loadMarkdownFiles(managedDir).then(_ =>
@@ -343,16 +359,20 @@ export const loadMarkdownFilesForSubdir = memoize(
           source: 'policySettings' as const,
         })),
       ),
-      // Conditionally load user files
+      // Conditionally load user files (.claude plus .zcode/.agents scopes)
       isSettingSourceEnabled('userSettings') &&
       !(subdir === 'agents' && isRestrictedToPluginOnly('agents'))
-        ? loadMarkdownFiles(userDir).then(_ =>
-            _.map(file => ({
-              ...file,
-              baseDir: userDir,
-              source: 'userSettings' as const,
-            })),
-          )
+        ? Promise.all(
+            [userDir, ...zcodeUserDirs].map(userSrc =>
+              loadMarkdownFiles(userSrc).then(_ =>
+                _.map(file => ({
+                  ...file,
+                  baseDir: userSrc,
+                  source: 'userSettings' as const,
+                })),
+              ),
+            ),
+          ).then(_ => _.flat())
         : Promise.resolve([]),
       // Conditionally load project files from all directories up to home
       isSettingSourceEnabled('projectSettings') &&

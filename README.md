@@ -12,6 +12,7 @@ szmelc code is a fusion of two engines and a router:
   - **Profiles for other harnesses.** `codex`, `gemini`, `qwen`, `opencode` and `pi` read the context files, skills, prompts and MCP servers of those tools.
   - **Subagents.** The `subagent` tool hands a task to a fresh szmelc process, to another profile, or to another agent CLI.
 - **szmelc-router** (vendored, MIT) — one OpenAI- and Anthropic-compatible gateway in front of free-tier, keyless and local model sources. `szmelc --with-router` runs the CC engine through it, so Claude Code's native protocol can drive Ollama and friends. The Anthropic `/v1/messages` translation (streaming + tool use) lives upstream in [szmelc-router](https://github.com/CYBERSZP0NT/szmelc-router).
+- **The amalgam** — the best features of the top harnesses, folded in coherently: ZCode resource scopes (skills/commands/MCP/plugins from `~/.zcode` and `~/.agents`), GLM via Z.ai's Anthropic endpoint (`--preset glm`, ZCode-style), DeepSeek/Qwen/OpenRouter presets through the router, Agent-Skills-standard dirs. Matrix and details: [docs/AMALGAM.md](docs/AMALGAM.md).
 
 The command is `szmelc`. This is a personal project, developed and tested on Linux. It is not affiliated with pi's authors or with Anthropic. A shorter guide in Polish is in [SZMELC.md](SZMELC.md).
 
@@ -30,7 +31,7 @@ szmelc --version                      # 2.0.0 (szmelc code)  <- CC engine
 szmelc --pi --version                 # pi engine version
 ```
 
-- `bin/szmelc` is the dispatcher: `szmelc` runs the CC engine, `szmelc --pi` the pi engine, `szmelc router start|stop|status` manages the gateway daemon, `szmelc --with-router` chains CC engine → router → your local/free models.
+- `bin/szmelc` is the dispatcher: `szmelc` runs the CC engine, `szmelc --pi` the pi engine, `szmelc router start|stop|status` manages the gateway daemon, `szmelc --with-router` chains CC engine → router → your local/free models, `szmelc --preset glm|deepseek|qwen|openrouter|ollama|auto` wires a model source, `szmelc models` lists the catalog.
 - Neither engine has a build step; the launcher resolves symlinks, so the link above works from any directory.
 - The pi engine keeps pi's version numbering (currently 1.6.0); the CC engine is versioned 2.0.0.
 

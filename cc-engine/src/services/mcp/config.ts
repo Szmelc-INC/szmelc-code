@@ -55,6 +55,7 @@ import {
   type ScopedMcpServerConfig,
 } from './types.js'
 import { getProjectMcpServerStatus } from './utils.js'
+import { readZcodeMcpServers, zcodeUserMcpPaths, zcodeWorkspaceMcpPaths } from '../../utils/zcodeCompat.js'
 
 /**
  * Get the path to the managed MCP configuration file
@@ -872,10 +873,23 @@ export function getProjectMcpConfigsFromCwd(): {
     return { servers: {}, errors: [] }
   }
 
+  const servers = config.mcpServers
+    ? addScopeToServers(config.mcpServers, 'project')
+    : {}
+
+  // szmelc: ZCode workspace scopes (.zcode/config.json mcp.servers,
+  // .agents/mcp.json mcpServers) in the project root. ZCode reads .zcode
+  // first, then falls back to .agents — mirror that order; explicit
+  // .mcp.json stays authoritative (checked first above).
+  for (const zPath of zcodeWorkspaceMcpPaths(getCwd())) {
+    const zServers = readZcodeMcpServers(zPath)
+    if (zServers && Object.keys(zServers).length > 0) {
+      Object.assign(servers, addScopeToServers(zServers, 'project'))
+    }
+  }
+
   return {
-    servers: config.mcpServers
-      ? addScopeToServers(config.mcpServers, 'project')
-      : {},
+    servers,
     errors: errors || [],
   }
 }
@@ -941,16 +955,23 @@ export function getMcpConfigsByScope(
             )
             allErrors.push(...nonMissingErrors)
           }
-          continue
-        }
-
-        if (config.mcpServers) {
+        } else if (config.mcpServers) {
           // Merge servers, with files closer to CWD overriding parent configs
           Object.assign(allServers, addScopeToServers(config.mcpServers, scope))
+          if (errors.length > 0) {
+            allErrors.push(...errors)
+          }
         }
 
-        if (errors.length > 0) {
-          allErrors.push(...errors)
+        // szmelc: ZCode workspace scopes at this directory level. Order
+        // mirrors ZCode (.zcode first, .agents fallback); .mcp.json stays
+        // authoritative because closer-to-CWD zcode files still override
+        // parent .mcp.json files.
+        for (const zPath of zcodeWorkspaceMcpPaths(dir)) {
+          const zServers = readZcodeMcpServers(zPath)
+          if (zServers && Object.keys(zServers).length > 0) {
+            Object.assign(allServers, addScopeToServers(zServers, scope))
+          }
         }
       }
 
@@ -960,8 +981,23 @@ export function getMcpConfigsByScope(
       }
     }
     case 'user': {
-      const mcpServers = getGlobalConfig().mcpServers
-      if (!mcpServers) {
+      // szmelc: merge ~/.claude.json mcpServers with the ZCode user scopes
+      // (~/.zcode/cli/config.json mcp.servers, then ~/.agents/mcp.json
+      // mcpServers). claude.json keeps priority; missing zcode files are
+      // treated as absent.
+      const zcodeServers: Record<string, unknown> = {}
+      for (const zPath of zcodeUserMcpPaths()) {
+        const zServers = readZcodeMcpServers(zPath)
+        if (zServers && Object.keys(zServers).length > 0) {
+          Object.assign(zcodeServers, zServers)
+        }
+      }
+
+      const mcpServers = {
+        ...zcodeServers,
+        ...getGlobalConfig().mcpServers,
+      }
+      if (Object.keys(mcpServers).length === 0) {
         return { servers: {}, errors: [] }
       }
 

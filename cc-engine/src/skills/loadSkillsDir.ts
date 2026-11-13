@@ -58,6 +58,7 @@ import { parseUserSpecifiedModel } from '../utils/model/model.js'
 import { executeShellCommandsInPrompt } from '../utils/promptShellExecution.js'
 import type { SettingSource } from '../utils/settings/constants.js'
 import { isSettingSourceEnabled } from '../utils/settings/constants.js'
+import { zcodeUserSubdirs } from '../utils/zcodeCompat.js'
 import { getManagedFilePath } from '../utils/settings/managedPath.js'
 import { isRestrictedToPluginOnly } from '../utils/settings/pluginOnlyPolicy.js'
 import { HooksSchema, type HooksSettings } from '../utils/settings/types.js'
@@ -687,7 +688,11 @@ export const getSkillDirCommands = memoize(
         ? Promise.resolve([])
         : loadSkillsFromSkillsDir(managedSkillsDir, 'policySettings'),
       isSettingSourceEnabled('userSettings') && !skillsLocked
-        ? loadSkillsFromSkillsDir(userSkillsDir, 'userSettings')
+        ? Promise.all(
+            [userSkillsDir, ...zcodeUserSubdirs('skills')].map(userSrc =>
+              loadSkillsFromSkillsDir(userSrc, 'userSettings'),
+            ),
+          ).then(_ => _.flat())
         : Promise.resolve([]),
       projectSettingsEnabled
         ? Promise.all(
