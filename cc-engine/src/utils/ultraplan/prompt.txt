@@ -1,0 +1,1 @@
+szmelc stub: the original prompt text was absent from the leaked source snapshot.
