@@ -59,16 +59,20 @@ szmelc --version
 - `bun install --cwd cc-engine` runs the CC engine's stub generator as a `postinstall` step; the manifest it writes (`cc-engine/scripts/szmelc-stub-manifest.json`) documents which modules are stubs.
 - Neither engine has a build step, and the launcher resolves symlinks, so the link above works from any directory.
 
-To update, pull and refresh in the checkout:
+### Updating and switching versions
+
+szmelc releases are tags named `szmelc-vX.Y.Z` (plain `vX.Y.Z` tags belong to upstream pi). `szmelc update` installs a release from those tags and makes it the version the system runs:
 
 ```bash
-git pull
-npm install --ignore-scripts
-npm run hydrate:model-data
-bun install --cwd cc-engine
+szmelc update               # newest tagged release
+szmelc update --to 1.5.0    # a specific release, newer or older (downgrade works too)
+szmelc update --force       # reinstall the active release
 ```
 
-`szmelc update` does not update szmelc itself; it refuses and prints the `git pull` command. `szmelc update --extensions` and `szmelc update --models` work as in pi.
+- It fetches `szmelc-v*` tags from `origin` (local tags are used when offline), checks the tag out as a worktree in `~/.szmelc/install/releases/<version>/`, runs `npm ci --ignore-scripts` and `npm run hydrate:model-data` there, and checks that `bin/szmelc --version` reports the version.
+- `~/.szmelc/install/current-version` names the active release, and `~/.szmelc/install/bin/szmelc` runs it. The first update repoints the symlink you started szmelc through (e.g. `~/.local/bin/szmelc`) at that launcher and prints how to restore the old target.
+- Installed releases are kept, so switching back is instant. `update` always runs through the newest installed release, so releases older than this feature can still switch up again.
+- `szmelc update --extensions` and `szmelc update --models` work as in pi.
 
 ## First run
 
@@ -308,7 +312,7 @@ pi's documentation in [packages/coding-agent/docs](packages/coding-agent/docs) m
 Changed behavior:
 
 - szmelc's own wordmark replaces pi's logo, and the system prompt names szmelc. The `default` profile uses the built-in `szmelc` theme.
-- There is no update banner, and `szmelc update` cannot update szmelc itself.
+- There is no update banner. `szmelc update` installs tagged szmelc releases from source instead of npm.
 - Install telemetry is off by default.
 - New built-in extensions: `profiles`, `compat`, `local-models`, `claude-code` (permissions and hooks) and `subagents`.
 - `/bug` still uploads reports to pi's developers, after asking. Report szmelc problems in this repository's issues instead.

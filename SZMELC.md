@@ -32,6 +32,18 @@ szmelc --pi --version
 
 `bin/szmelc` uruchamia oba silniki bezpośrednio ze źródeł (Node ≥ 22.19 dla pi, Bun dla CC) i nie wymaga budowania. `szmelc router start|stop|status` zarządza routerem, a `--with-router` łączy silnik CC z routerem. Działa też przez dowiązanie symboliczne.
 
+### Aktualizacja i zmiana wersji
+
+Wydania szmelca to tagi `szmelc-vX.Y.Z` (zwykłe `vX.Y.Z` należą do upstreamowego pi).
+
+```bash
+szmelc update               # najnowsze wydanie
+szmelc update --to 1.5.0    # konkretna wersja, nowsza albo starsza (downgrade)
+szmelc update --force       # ponowna instalacja aktywnej wersji
+```
+
+`update` pobiera tagi `szmelc-v*` z `origin` (offline używa lokalnych), tworzy worktree w `~/.szmelc/install/releases/<wersja>/`, uruchamia tam `npm ci --ignore-scripts` i `npm run hydrate:model-data` i sprawdza `bin/szmelc --version`. Aktywną wersję wskazuje `~/.szmelc/install/current-version`, a uruchamia ją `~/.szmelc/install/bin/szmelc`. Pierwsza aktualizacja przepina na ten launcher dowiązanie, przez które uruchomiono szmelca (np. `~/.local/bin/szmelc`), i wypisuje, jak przywrócić poprzednie. Zainstalowane wersje zostają, a `update` zawsze działa przez najnowszą z nich, więc ze starszej wersji też da się wrócić wyżej.
+
 ## Profile
 
 ```bash
@@ -106,7 +118,7 @@ Pozycja „Refresh model list” czyta katalogi serwerów od nowa.
 
 **Budżety kompakcji a małe okno.** Domyślne `reserveTokens` (16384) i `keepRecentTokens` (20000) są liczone pod okna 200k. Na 32k zostawały po kompakcji większe niż próg, więc kompakcja odpalała co turę. szmelc skaluje teraz domyślne wartości tak, żeby razem zajmowały najwyżej połowę okna modelu (dla 32k: ok. 7,3k + 9k). Wartości wpisane ręcznie (także w `compaction.modelOverrides`) zostają; jeśli się nie mieszczą, szmelc ostrzega przy wyborze modelu.
 
-Profil `default` startuje z `ollama/qwen3.8:27b` i motywem `szmelc`. Telemetria instalacji jest domyślnie wyłączona. Self-update przez npm i komunikat o nowej wersji pi są wyłączone, bo dotyczyłyby upstreamowego pi. Aktualizacja szmelca: `git pull` w checkoucie.
+Profil `default` startuje z `ollama/qwen3.8:27b` i motywem `szmelc`. Telemetria instalacji jest domyślnie wyłączona. Self-update przez npm i komunikat o nowej wersji pi są wyłączone, bo dotyczyłyby upstreamowego pi. Aktualizacja szmelca: `szmelc update` (patrz „Aktualizacja i zmiana wersji”).
 
 ## Interfejs
 
