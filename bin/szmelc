@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
-# Runs szmelc from this source checkout. Put it on PATH with a symlink:
+# szmelc — unified dispatcher for the fused szmelc code monorepo.
+#
+#   szmelc [args...]            CC engine (default; Claude-Code-derived)
+#   szmelc --pi [args...]       pi-based engine (profiles, local-first models)
+#   szmelc --with-router ...    run the CC engine through szmelc-router
+#   szmelc router <cmd>         manage the szmelc-router daemon
+#
+# Put it on PATH with a symlink:
 #   ln -s "$(pwd)/bin/szmelc" ~/.local/bin/szmelc
 set -euo pipefail
 
@@ -7,6 +14,120 @@ set -euo pipefail
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 
-# --import takes a module specifier, so pass the resolver as a file URL (raw paths break on #, ?, %).
-RESOLVER_URL="$(node -p 'require("node:url").pathToFileURL(process.argv[1]).href' "$ROOT/packages/coding-agent/src/experimental/source-resolver.ts")"
-exec node --import "$RESOLVER_URL" "$ROOT/packages/coding-agent/src/cli.ts" "$@"
+CC_ENGINE="$ROOT/cc-engine"
+PI_ENGINE="$ROOT/packages/coding-agent"
+ROUTER_SRC="$ROOT/szmelc-router"
+ROUTER_BIN="${SZMELC_ROUTER_BIN:-$HOME/.cache/szmelc/bin/szmelc-router}"
+ROUTER_URL="${SZMELC_ROUTER_URL:-http://127.0.0.1:8787}"
+ROUTER_PID="$HOME/.cache/szmelc/router.pid"
+ROUTER_LOG="$HOME/.cache/szmelc/router.log"
+
+note() { printf 'szmelc: %s\n' "$*" >&2; }
+die()  { printf 'szmelc: %s\n' "$*" >&2; exit 1; }
+
+ensure_dir() { mkdir -p "$1"; }
+
+# ── router management ────────────────────────────────────────────────────────
+
+router_running() {
+  [ -f "$ROUTER_PID" ] && kill -0 "$(cat "$ROUTER_PID")" 2>/dev/null
+}
+
+build_router() {
+  command -v go >/dev/null 2>&1 || die "go is required to build szmelc-router (install go, or set SZMELC_ROUTER_BIN to a prebuilt binary)"
+  ensure_dir "$(dirname "$ROUTER_BIN")"
+  note "building szmelc-router -> $ROUTER_BIN"
+  (cd "$ROUTER_SRC" && go build -o "$ROUTER_BIN" ./cmd/szmelc-router) || die "router build failed"
+}
+
+router_health() {
+  curl -fsS --max-time 2 "$ROUTER_URL/health" >/dev/null 2>&1
+}
+
+router_start() {
+  if router_running || router_health; then
+    note "router already running at $ROUTER_URL"
+    return 0
+  fi
+  [ -x "$ROUTER_BIN" ] || build_router
+  ensure_dir "$(dirname "$ROUTER_LOG")"
+  note "starting szmelc-router at $ROUTER_URL (log: $ROUTER_LOG)"
+  (
+    cd "$ROUTER_SRC"
+    nohup "$ROUTER_BIN" serve --host 127.0.0.1 --port "${ROUTER_URL##*:}" >>"$ROUTER_LOG" 2>&1 &
+    echo $! > "$ROUTER_PID"
+  )
+  for _ in $(seq 1 50); do
+    router_health && return 0
+    sleep 0.2
+  done
+  die "router did not become healthy; see $ROUTER_LOG"
+}
+
+router_stop() {
+  if router_running; then
+    kill "$(cat "$ROUTER_PID")" 2>/dev/null || true
+    rm -f "$ROUTER_PID"
+    note "router stopped"
+  else
+    note "router not running"
+  fi
+}
+
+router_cmd() {
+  case "${1:-}" in
+    start)  router_start ;;
+    stop)   router_stop ;;
+    status) if router_running; then note "router running (pid $(cat "$ROUTER_PID")) at $ROUTER_URL"; elif router_health; then note "router healthy at $ROUTER_URL (foreign process)"; else note "router not running"; fi ;;
+    url)    echo "$ROUTER_URL" ;;
+    config) ensure_dir "$HOME/.config/szmelc"; if [ ! -f "$HOME/.config/szmelc/config.yaml" ]; then [ -x "$ROUTER_BIN" ] || build_router; "$ROUTER_BIN" config init; fi ;;
+    logs)   if [ -f "$ROUTER_LOG" ]; then tail -n "${2:-50}" "$ROUTER_LOG"; else note "no log yet"; fi ;;
+    *)      die "usage: szmelc router start|stop|status|url|config|logs" ;;
+  esac
+}
+
+# ── engines ──────────────────────────────────────────────────────────────────
+
+run_cc_engine() {
+  command -v bun >/dev/null 2>&1 || [ -x "$HOME/.bun/bin/bun" ] && export PATH="$HOME/.bun/bin:$PATH"
+  command -v bun >/dev/null 2>&1 || die "bun is required for the CC engine (curl -fsSL https://bun.sh/install | bash)  — or run the pi engine: szmelc --pi"
+  if [ "${WITH_ROUTER:-0}" = "1" ]; then
+    router_start
+    export ANTHROPIC_BASE_URL="$ROUTER_URL"
+    export ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY:-szmelc-router}"
+    note "CC engine pointed at router: $ROUTER_URL"
+  fi
+  exec bun --preload "$CC_ENGINE/scripts/bun-plugin-shims.ts" \
+           --preload "$CC_ENGINE/src/shims/macro.ts" \
+           "$CC_ENGINE/src/entrypoints/cli.tsx" "$@"
+}
+
+run_pi_engine() {
+  # --import takes a module specifier, so pass the resolver as a file URL (raw paths break on #, ?, %).
+  RESOLVER_URL="$(node -p 'require("node:url").pathToFileURL(process.argv[1]).href' "$PI_ENGINE/src/experimental/source-resolver.ts")"
+  exec node --import "$RESOLVER_URL" "$PI_ENGINE/src/cli.ts" "$@"
+}
+
+# ── dispatcher arg parsing ───────────────────────────────────────────────────
+
+ENGINE="cc"
+WITH_ROUTER=0
+ARGS=()
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --pi)          ENGINE="pi"; shift ;;
+    --cc)          ENGINE="cc"; shift ;;
+    --with-router) WITH_ROUTER=1; shift ;;
+    router)        shift; router_cmd "$@"; exit $? ;;
+    --)            shift; ARGS+=("$@"); break ;;
+    *)             ARGS+=("$1"); shift ;;
+  esac
+done
+
+export WITH_ROUTER
+
+case "$ENGINE" in
+  cc) run_cc_engine "${ARGS[@]+"${ARGS[@]}"}" ;;
+  pi) run_pi_engine "${ARGS[@]+"${ARGS[@]}"}" ;;
+esac
