@@ -1,13 +1,13 @@
 {
-  "name": "@anthropic-ai/claude-code",
-  "version": "0.0.0-leaked",
-  "description": "Anthropic Claude Code CLI — leaked source (2026-03-31). Not an official release.",
+  "name": "@szmelc/cc-engine",
+  "version": "2.0.0",
+  "description": "szmelc code \u2014 Claude-Code-engine based terminal coding agent (local build)",
   "license": "UNLICENSED",
   "private": true,
   "type": "module",
   "main": "src/entrypoints/cli.tsx",
   "bin": {
-    "claude": "src/entrypoints/cli.tsx"
+    "szmelc": "src/entrypoints/cli.tsx"
   },
   "scripts": {
     "build": "bun scripts/build-bundle.ts",
@@ -20,7 +20,8 @@
     "lint": "biome check src/",
     "lint:fix": "biome check --write src/",
     "format": "biome format --write src/",
-    "check": "biome check src/ && tsc --noEmit"
+    "check": "biome check src/ && tsc --noEmit",
+    "postinstall": "bun scripts/generate-szmelc-stubs.mjs"
   },
   "dependencies": {
     "@alcalzone/ansi-tokenize": "^0.3.1",

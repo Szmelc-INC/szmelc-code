@@ -1,16 +1,7 @@
 {
   "generatedBy": "scripts/generate-szmelc-stubs.mjs",
   "note": "Modules absent from the leaked snapshot, stubbed so the module graph loads. See docs/SZMELC-FUSE.md.",
-  "modules": {
-    "src/ink/global.d.ts": {
-      "importers": [
-        "src/ink/components/Box.tsx",
-        "src/ink/components/ScrollBox.tsx"
-      ],
-      "symbols": [],
-      "hasDefault": false
-    }
-  },
+  "modules": {},
   "packages": {
     "@ant/claude-for-chrome-mcp": {
       "stub": "src/shims/pkg-stubs/_ant_claude-for-chrome-mcp.ts",

@@ -1,7 +1,7 @@
 // src/shims/szmelcStub.ts
 //
 // Runtime black-hole stub for modules that are absent from the leaked
-// Claude Code source snapshot. Importing a stubbed module is safe; calling
+// szmelc code source snapshot. Importing a stubbed module is safe; calling
 // or dereferencing any of its exports yields another black-hole proxy, so
 // the boot path survives missing subsystems instead of crashing. Set
 // SZMELC_CC_STUB_DEBUG=1 to log every stub access to stderr; accesses are
