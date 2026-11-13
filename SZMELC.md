@@ -1,8 +1,11 @@
 # szmelc code
 
-Osobisty harness AI do pracy z kodem, zbudowany jako fork [pi](https://github.com/earendil-works/pi) (licencja MIT, zachowana w `LICENSE`). Komenda: `szmelc`, konfiguracja: `~/.szmelc/`.
+Osobisty harness AI do pracy z kodem. `bin/szmelc` jest dispatcherem dwóch silników i routera:
 
-Najważniejsze różnice względem pi:
+- **Silnik CC** (domyślny) — pełne doświadczenie Claude Code (UI React/Ink, narzędzia, skille, MCP), przebrandowane na szmelc i naprawione warstwą stubów. **Tylko do użytku prywatnego/lokalnego: snapshot to własność Anthropic (UNLICENSED).** Szczera dokumentacja fuzji: [docs/SZMELC-FUSE.md](docs/SZMELC-FUSE.md).
+- **Silnik pi** (`szmelc --pi`) — fork [pi](https://github.com/earendil-works/pi) (licencja MIT, zachowana w `LICENSE`). Konfiguracja: `~/.szmelc/`.
+
+Najważniejsze różnice silnika pi względem pi:
 
 - **Profile.** Każdy profil to osobny, kompletny katalog agenta: ustawienia, modele, klucze, MCP, sesje, rozszerzenia, skille, prompty, motywy i pliki kontekstu. Przełączasz je flagą, komendą CLI albo `/profile` w sesji.
 - **Lokalne modele bez konfiguracji.** Ollama, LM Studio i vLLM są wykrywane automatycznie. Modele bez natywnego tool-callingu dostają narzędzia przez prompt.
@@ -10,20 +13,24 @@ Najważniejsze różnice względem pi:
 - **Inne harnessy jako profile.** Gotowe są `codex`, `gemini`, `qwen`, `opencode` i `pi`. Każdy czyta pliki „swojego” narzędzia, ale ma własne ustawienia i sesje.
 - **Sub-agenci.** Narzędzie `subagent` deleguje zadanie do drugiego szmelca, innego profilu albo zewnętrznego CLI (codex, gemini, opencode…).
 
-Kod Claude Code nie był używany. Zgodność z CC opiera się wyłącznie na publicznej dokumentacji i formatach plików.
+- **szmelc-router** (vendored, MIT) — bramka zgodna z OpenAI i Anthropic przed darmowymi, klucz-less i lokalnymi źródłami modeli. `szmelc --with-router` łączy silnik CC z routerem, więc natywny protokół Claude Code napędza Ollamę i resztę. Tłumaczenie `/v1/messages` (streaming + tool use) żyje upstream w [szmelc-router](https://github.com/CYBERSZP0NT/szmelc-router).
+
+Kod Claude Code nie był używany w silniku pi. Zgodność z CC opiera się wyłącznie na publicznej dokumentacji i formatach plików. Silnik CC natomiast **zawiera** wyciekły kod Anthropic — patrz ostrzeżenie licencyjne w `docs/SZMELC-FUSE.md`.
 
 ## Instalacja (ze źródeł)
 
 ```bash
-git clone https://github.com/sernik77/szmelc-code.git
+git clone https://github.com/CYBERSZP0NT/szmelc-code.git
 cd szmelc-code
-npm install --ignore-scripts
+npm install --ignore-scripts          # silnik pi
 npm run hydrate:model-data
+bun install --cwd cc-engine           # silnik CC (regeneruje też stuby)
 ln -s "$PWD/bin/szmelc" ~/.local/bin/szmelc
-szmelc --version
+szmelc --version                      # 2.0.0 (szmelc code)
+szmelc --pi --version
 ```
 
-`bin/szmelc` uruchamia TypeScript bezpośrednio przez Node ≥ 22.19 i nie wymaga budowania. Działa też przez dowiązanie symboliczne.
+`bin/szmelc` uruchamia oba silniki bezpośrednio ze źródeł (Node ≥ 22.19 dla pi, Bun dla CC) i nie wymaga budowania. `szmelc router start|stop|status` zarządza routerem, a `--with-router` łączy silnik CC z routerem. Działa też przez dowiązanie symboliczne.
 
 ## Profile
 
