@@ -38,6 +38,7 @@ import { type AppMode, resolveProjectTrusted } from "./core/project-trust.ts";
 import { DefaultResourceLoader, formatPackageInstallWarning, isBuiltinExtension } from "./core/resource-loader.ts";
 import { SettingsManager } from "./core/settings-manager.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
+import { runSourceReleaseUpdate } from "./source-release.ts";
 import { spawnProcess, spawnProcessSync, waitForChildProcess } from "./utils/child-process.ts";
 import { canonicalizePath, getCwdRelativePath } from "./utils/paths.ts";
 import { getPiUserAgent } from "./utils/pi-user-agent.ts";
@@ -269,6 +270,7 @@ interface PackageCommandOptions {
 	command: PackageCommand;
 	source?: string;
 	updateTarget?: UpdateTarget;
+	toVersion?: string;
 	showExtensionsSkippedNote: boolean;
 	local: boolean;
 	force: boolean;
@@ -297,7 +299,7 @@ function getPackageCommandUsage(command: PackageCommand): string {
 		case "remove":
 			return `${APP_NAME} remove <source> [-l] [--approve|--no-approve]`;
 		case "update":
-			return `${APP_NAME} update [source|self|pi] [--self|--extensions|--models|--all] [--extension <source>] [--approve|--no-approve] [--force]`;
+			return `${APP_NAME} update [source|self|pi] [--self|--extensions|--models|--all] [--extension <source>] [--to <version>] [--approve|--no-approve] [--force]`;
 		case "list":
 			return `${APP_NAME} list [--approve|--no-approve]`;
 	}
@@ -375,7 +377,8 @@ Options:
   --extension <source>    Update one package only
   -a, --approve           Trust project-local files for this command
   -na, --no-approve       Ignore project-local files for this command
-  --force                 Reinstall pi even if the current version is latest
+  --to <version>          Install and switch to a tagged ${APP_NAME} release, newer or older (fork builds only)
+  --force                 Reinstall ${APP_NAME} even if the target version is already active
 
 Short forms:
   ${APP_NAME} update                Update pi only
@@ -383,6 +386,7 @@ Short forms:
   ${APP_NAME} update --models       Refresh model catalogs only
   ${APP_NAME} update <source>       Update one package
   ${APP_NAME} update pi             Update pi only (self works as alias to pi)
+  ${APP_NAME} update --to 1.5.0     Switch the system ${APP_NAME} to release 1.5.0
 `);
 			return;
 
@@ -426,6 +430,7 @@ function parsePackageCommand(args: string[]): PackageCommandOptions | undefined 
 	let modelsFlag = false;
 	let allFlag = false;
 	let extensionFlagSource: string | undefined;
+	let toVersion: string | undefined;
 
 	for (let index = 0; index < rest.length; index++) {
 		const arg = rest[index];
@@ -498,6 +503,22 @@ function parsePackageCommand(args: string[]): PackageCommandOptions | undefined 
 			continue;
 		}
 
+		if (arg === "--to") {
+			if (command !== "update") {
+				invalidOption = invalidOption ?? arg;
+				continue;
+			}
+
+			const value = rest[index + 1];
+			if (!value || value.startsWith("-")) {
+				missingOptionValue = missingOptionValue ?? arg;
+			} else {
+				toVersion = value;
+				index++;
+			}
+			continue;
+		}
+
 		if (arg === "--extension") {
 			if (command !== "update") {
 				invalidOption = invalidOption ?? arg;
@@ -532,6 +553,13 @@ function parsePackageCommand(args: string[]): PackageCommandOptions | undefined 
 	let updateTarget: UpdateTarget | undefined;
 	let showExtensionsSkippedNote = false;
 	if (command === "update") {
+		if (toVersion && (extensionsFlag || modelsFlag || allFlag || extensionFlagSource)) {
+			conflictingOptions =
+				conflictingOptions ?? "--to cannot be combined with --extensions, --models, --all, or --extension";
+		}
+		if (toVersion && source && source !== "self" && source !== "pi") {
+			conflictingOptions = conflictingOptions ?? "--to cannot be combined with a package source";
+		}
 		if (allFlag && (selfFlag || extensionsFlag || modelsFlag || extensionFlagSource)) {
 			conflictingOptions =
 				conflictingOptions ?? "--all cannot be combined with --self, --extensions, --models, or --extension";
@@ -580,7 +608,7 @@ function parsePackageCommand(args: string[]): PackageCommandOptions | undefined 
 			updateTarget = { type: "extensions" };
 		} else {
 			updateTarget = { type: "self" };
-			showExtensionsSkippedNote = true;
+			showExtensionsSkippedNote = !toVersion;
 		}
 	}
 
@@ -588,6 +616,7 @@ function parsePackageCommand(args: string[]): PackageCommandOptions | undefined 
 		command,
 		source,
 		updateTarget,
+		toVersion,
 		showExtensionsSkippedNote,
 		local,
 		force,
@@ -1107,10 +1136,19 @@ export async function handlePackageCommand(
 					}
 				}
 				if (updateTargetIncludesSelf(target)) {
-					// npm and pi.dev only know upstream pi; "updating" a fork would replace it.
+					// npm and pi.dev only know upstream pi; a fork installs its own tagged releases from source.
 					if (IS_REBRANDED_BUILD) {
-						console.error(chalk.red(`${APP_NAME} is a pi fork and cannot self-update from npm.`));
-						console.error(chalk.dim(`Update the source checkout instead: git -C ${getPackageDir()} pull`));
+						try {
+							await runSourceReleaseUpdate({ to: options.toVersion, force: options.force });
+						} catch (error: unknown) {
+							const message = error instanceof Error ? error.message : "Unknown release update error";
+							console.error(chalk.red(`Error: ${message}`));
+							process.exitCode = 1;
+						}
+						return true;
+					}
+					if (options.toVersion) {
+						console.error(chalk.red(`--to is only supported by ${APP_NAME} fork builds.`));
 						process.exitCode = 1;
 						return true;
 					}
