@@ -563,6 +563,16 @@ export type GlobalConfig = {
   // Additional model options for the model picker (fetched during bootstrap).
   additionalModelOptionsCache?: ModelOption[]
 
+  // szmelc: snapshot of the gateway's live /v1/models catalog (szmelc-router,
+  // Ollama proxy, ...). Refreshed opportunistically; see utils/szmelc/gatewayModels.ts
+  szmelcGatewayModelsCache?: {
+    baseUrl: string
+    host: string
+    models: { id: string; group: 'local' | 'remote' }[]
+    fetchedAt: string
+    error?: string
+  }
+
   // Disk cache for /api/claude_code/organizations/metrics_enabled.
   // Org-level settings change rarely; persisting across processes avoids a
   // cold API call on every `claude -p` invocation.

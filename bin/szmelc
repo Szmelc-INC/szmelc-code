@@ -32,6 +32,16 @@ ROUTER_URL="${SZMELC_ROUTER_URL:-http://127.0.0.1:8787}"
 ROUTER_PID="$HOME/.cache/szmelc/router.pid"
 ROUTER_LOG="$HOME/.cache/szmelc/router.log"
 
+# Source the user's szmelc secret store (/secrets writes it): every key
+# below becomes live for the engines and for szmelc-router's key_env lookups.
+SECRETS_STORE="$HOME/.szmelc/secrets.env"
+if [ -f "$SECRETS_STORE" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$SECRETS_STORE"
+  set +a
+fi
+
 note() { printf 'szmelc: %s\n' "$*" >&2; }
 die()  { printf 'szmelc: %s\n' "$*" >&2; exit 1; }
 

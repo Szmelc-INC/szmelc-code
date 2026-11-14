@@ -32,6 +32,7 @@ import {
 } from './model.js'
 import { has1mContext } from '../context.js'
 import { getGlobalConfig } from '../config.js'
+import { gatewayBaseUrl, getCachedGatewayCatalog, optionsFromCatalog } from '../szmelc/gatewayModels.js'
 
 // @[MODEL LAUNCH]: Update all the available and default model option strings below.
 
@@ -459,6 +460,24 @@ function getKnownModelOption(model: string): ModelOption | null {
 }
 
 export function getModelOptions(fastMode = false): ModelOption[] {
+  // szmelc: when a non-first-party gateway is configured (szmelc-router,
+  // local Ollama/LM Studio proxy, ...), the static Anthropic tier lists are
+  // not what the endpoint can actually serve. Show only the models the
+  // gateway's live /v1/models catalog reported, plus Default and any
+  // explicit custom model.
+  if (gatewayBaseUrl()) {
+    const catalog = getCachedGatewayCatalog()
+    if (catalog && catalog.models.length > 0) {
+      const gatewayOptions = optionsFromCatalog(catalog)
+      return [
+        getDefaultOptionForUser(fastMode),
+        ...gatewayOptions,
+      ]
+    }
+    // No cached catalog yet: fall through to the standard list; the
+    // startup refresh will populate it for the next open.
+  }
+
   const options = getModelOptionsBase(fastMode)
 
   // Add the custom model from the ANTHROPIC_CUSTOM_MODEL_OPTION env var

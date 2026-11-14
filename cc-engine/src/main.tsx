@@ -2351,6 +2351,8 @@ async function run(): Promise<CommanderCommand> {
 
       // Fetch bootstrap data from the server and update all cache values.
       void fetchBootstrapData();
+      // szmelc: opportunistically refresh the gateway /v1/models catalog
+      void import('./utils/szmelc/gatewayModels.js').then(m => m.refreshGatewayCatalog());
 
       // TODO: Consolidate other prefetches into a single bootstrap request.
       void prefetchPassesEligibility();
