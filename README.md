@@ -74,6 +74,30 @@ szmelc update --force       # reinstall the active release
 - Installed releases are kept, so switching back is instant. `update` always runs through the newest installed release, so releases older than this feature can still switch up again.
 - `szmelc update --extensions` and `szmelc update --models` work as in pi.
 
+## Packaging
+
+**Arch Linux** — `PKGBUILD` at the repository root builds a git-checkout package
+(`szmelc-code-git`): it prepares both engines (npm + model catalog, bun + stub
+regeneration), compiles the vendored szmelc-router, and installs
+`/usr/lib/szmelc-code` with `/usr/bin/szmelc` and `/usr/bin/szmelc-router`
+symlinks, plus shell completions. Build and install from a checkout:
+
+```bash
+makepkg -si            # deps: nodejs>=22.19, bun, go, npm, git
+```
+
+**Nix** — the flake exposes the hermetic parts:
+
+```bash
+nix build .#pi             # pi engine (npm-hermetic, as upstream pi)
+nix build .#szmelc-router  # the Go gateway (vendored copy)
+nix run .#szmelc-router serve
+```
+
+The CC engine runs from source with Bun (`bun install --cwd cc-engine`, then
+`szmelc`); a fully hermetic Nix package for it needs a Bun dependency lock
+(bun2nix) and is tracked as follow-up work — see the note in `flake.nix`.
+
 ## First run
 
 ```bash

@@ -22,7 +22,12 @@ export SZMELC_LAUNCHER="${SZMELC_LAUNCHER:-${BASH_SOURCE[0]}}"
 CC_ENGINE="$ROOT/cc-engine"
 PI_ENGINE="$ROOT/packages/coding-agent"
 ROUTER_SRC="$ROOT/szmelc-router"
-ROUTER_BIN="${SZMELC_ROUTER_BIN:-$HOME/.cache/szmelc/bin/szmelc-router}"
+# A prebuilt sibling binary (packaged installs) wins over the build-cache path.
+if [ -z "${SZMELC_ROUTER_BIN:-}" ] && [ -x "$ROOT/bin/szmelc-router" ]; then
+  ROUTER_BIN="$ROOT/bin/szmelc-router"
+else
+  ROUTER_BIN="${SZMELC_ROUTER_BIN:-$HOME/.cache/szmelc/bin/szmelc-router}"
+fi
 ROUTER_URL="${SZMELC_ROUTER_URL:-http://127.0.0.1:8787}"
 ROUTER_PID="$HOME/.cache/szmelc/router.pid"
 ROUTER_LOG="$HOME/.cache/szmelc/router.log"
@@ -50,9 +55,15 @@ router_health() {
 }
 
 router_start() {
-  if router_running || router_health; then
+  # The health check is the real signal: a stale pid file may belong to a
+  # router serving a different SZMELC_ROUTER_URL.
+  if router_health; then
     note "router already running at $ROUTER_URL"
     return 0
+  fi
+  if router_running; then
+    note "pid file points at a router that is not serving $ROUTER_URL; restarting"
+    router_stop
   fi
   [ -x "$ROUTER_BIN" ] || build_router
   ensure_dir "$(dirname "$ROUTER_LOG")"
