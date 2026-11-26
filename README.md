@@ -11,7 +11,7 @@ szmelc code is a fusion of two engines and a router:
   - **A Claude Code compatible profile.** The `cc` profile reads `CLAUDE.md` files with `@imports`, Claude Code skills, commands, agents and MCP servers, and enforces the permission rules and command hooks in Claude Code's `settings.json` files.
   - **Profiles for other harnesses.** `codex`, `gemini`, `qwen`, `opencode` and `pi` read the context files, skills, prompts and MCP servers of those tools.
   - **Subagents.** The `subagent` tool hands a task to a fresh szmelc process, to another profile, or to another agent CLI.
-- **szmelc-router** (vendored, MIT) — one OpenAI- and Anthropic-compatible gateway in front of free-tier, keyless and local model sources. `szmelc --with-router` runs the CC engine through it, so Claude Code's native protocol can drive Ollama and friends. The Anthropic `/v1/messages` translation (streaming + tool use) lives upstream in [szmelc-router](https://github.com/CYBERSZP0NT/szmelc-router).
+- **szmelc-router** (vendored, MIT) — one OpenAI- and Anthropic-compatible gateway in front of free-tier, keyless and local model sources. `szmelc --with-router` runs the CC engine through it, so Claude Code's native protocol can drive Ollama and friends. The Anthropic `/v1/messages` translation (streaming + tool use) lives upstream in [szmelc-router](https://github.com/Szmelc-INC/szmelc-router).
 - **The amalgam** — the best features of the top harnesses, folded in coherently: ZCode resource scopes (skills/commands/MCP/plugins from `~/.zcode` and `~/.agents`), GLM via Z.ai's Anthropic endpoint (`--preset glm`, ZCode-style), DeepSeek/Qwen/OpenRouter presets through the router, Agent-Skills-standard dirs. Matrix and details: [docs/AMALGAM.md](docs/AMALGAM.md).
 - **Secrets & live model catalog** — `/secrets` finds API keys/tokens in your environment (masked previews only: first/last chars, middle censored), classifies providers, and imports them into `~/.szmelc/secrets.env` (chmod 600); the dispatcher sources that store so imported keys attach to szmelc-router sources automatically. `/models` browses the gateway's LIVE `/v1/models` catalog with **Local** (Ollama, LM Studio, LAN) and **Remote** (API sources) tabs — only factually available models, plus manual model-id entry. With a gateway configured, `/model` lists just Default + gateway-reported models.
 
@@ -22,7 +22,7 @@ The command is `szmelc`. This is a personal project, developed and tested on Lin
 szmelc runs from a source checkout. It needs git, plus **Node.js 22.19+** (pi engine) and **[Bun](https://bun.sh)** (CC engine). Go is optional, used to build the router on first run.
 
 ```bash
-git clone https://github.com/CYBERSZP0NT/szmelc-code.git
+git clone https://github.com/Szmelc-INC/szmelc-code.git
 cd szmelc-code
 npm install --ignore-scripts          # pi engine deps
 npm run hydrate:model-data            # pi engine model catalog

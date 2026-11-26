@@ -1,6 +1,6 @@
 # szmelc-router (vendored)
 
-This is a vendored copy of [szmelc-router](https://github.com/CYBERSZP0NT/szmelc-router)
+This is a vendored copy of [szmelc-router](https://github.com/Szmelc-INC/szmelc-router)
 (MIT), the Go LLM gateway that puts one OpenAI- and Anthropic-compatible
 endpoint in front of free-tier, keyless and local model sources.
 

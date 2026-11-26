@@ -13,14 +13,14 @@ Najważniejsze różnice silnika pi względem pi:
 - **Inne harnessy jako profile.** Gotowe są `codex`, `gemini`, `qwen`, `opencode` i `pi`. Każdy czyta pliki „swojego” narzędzia, ale ma własne ustawienia i sesje.
 - **Sub-agenci.** Narzędzie `subagent` deleguje zadanie do drugiego szmelca, innego profilu albo zewnętrznego CLI (codex, gemini, opencode…).
 
-- **szmelc-router** (vendored, MIT) — bramka zgodna z OpenAI i Anthropic przed darmowymi, klucz-less i lokalnymi źródłami modeli. `szmelc --with-router` łączy silnik CC z routerem, więc natywny protokół Claude Code napędza Ollamę i resztę. Tłumaczenie `/v1/messages` (streaming + tool use) żyje upstream w [szmelc-router](https://github.com/CYBERSZP0NT/szmelc-router).
+- **szmelc-router** (vendored, MIT) — bramka zgodna z OpenAI i Anthropic przed darmowymi, klucz-less i lokalnymi źródłami modeli. `szmelc --with-router` łączy silnik CC z routerem, więc natywny protokół Claude Code napędza Ollamę i resztę. Tłumaczenie `/v1/messages` (streaming + tool use) żyje upstream w [szmelc-router](https://github.com/Szmelc-INC/szmelc-router).
 
 Kod Claude Code nie był używany w silniku pi. Zgodność z CC opiera się wyłącznie na publicznej dokumentacji i formatach plików. Silnik CC natomiast **zawiera** wyciekły kod Anthropic — patrz ostrzeżenie licencyjne w `docs/SZMELC-FUSE.md`.
 
 ## Instalacja (ze źródeł)
 
 ```bash
-git clone https://github.com/CYBERSZP0NT/szmelc-code.git
+git clone https://github.com/Szmelc-INC/szmelc-code.git
 cd szmelc-code
 npm install --ignore-scripts          # silnik pi
 npm run hydrate:model-data

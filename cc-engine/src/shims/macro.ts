@@ -17,7 +17,7 @@ const MACRO_OBJ = {
   VERSION: version,
   PACKAGE_URL: 'szmelc-code',
   ISSUES_EXPLAINER:
-    'report issues at https://github.com/CYBERSZP0NT/szmelc-code',
+    'report issues at https://github.com/Szmelc-INC/szmelc-code',
 }
 
 // Install as global

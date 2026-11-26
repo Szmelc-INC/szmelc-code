@@ -1,7 +1,7 @@
 # szmelc-router (vendored at ../szmelc-router) — Go gateway exposing
 # OpenAI-compatible and Anthropic-compatible endpoints in front of free-tier,
 # keyless and local model sources. Pattern follows the upstream repo's own
-# flake (github.com/CYBERSZP0NT/szmelc-router).
+# flake (github.com/Szmelc-INC/szmelc-router).
 
 {
   buildGoModule,
@@ -54,7 +54,7 @@ buildGoModule {
 
   meta = with lib; {
     description = "szmelc-router gateway: OpenAI- and Anthropic-compatible endpoints over free-tier, keyless and local model sources";
-    homepage = "https://github.com/CYBERSZP0NT/szmelc-router";
+    homepage = "https://github.com/Szmelc-INC/szmelc-router";
     license = licenses.mit;
     mainProgram = "szmelc-router";
     platforms = platforms.unix;
