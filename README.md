@@ -196,6 +196,23 @@ Models that report no tool support in Ollama or LM Studio get the tool schemas i
 
 pi's llama.cpp provider is built in as well; see [docs/llama-cpp.md](packages/coding-agent/docs/llama-cpp.md).
 
+## Web tools
+
+The `default` profile ships an `mcp.json` with a keyless web toolkit. Package versions are pinned.
+
+| Server | Tools | Exposure | Purpose |
+|---|---|---|---|
+| `websearch` (`open-websearch`) | `search` | `direct` | Web search: DuckDuckGo by default, also `bing`, `brave`, `startpage`. The server's niche fetchers are disabled. |
+| `fetch` (`mcp-server-fetch`) | `fetch` | `direct` | One page as Markdown, paginated with `start_index`. Obeys `robots.txt` unless you add `--ignore-robots-txt`. |
+| `playwright` (`@playwright/mcp`) | `browser_*` | core `direct`, rest `deferred` | Headless Chromium for JavaScript pages, clicks and forms. `browser_run_code_unsafe` is hidden. |
+| `searxng` (`mcp-searxng`) | `searxng_web_search` and related (`web_url_read` hidden) | `direct`, disabled | A self-hosted SearXNG at `SEARXNG_URL` (default `http://127.0.0.1:8888`). Enable it in `/mcp`. |
+
+Playwright uses the system browser (`chromium`, `chromium-browser` or `google-chrome`) through `PLAYWRIGHT_MCP_EXECUTABLE_PATH`, keeps its profile in memory, sends no images to the model, and writes snapshots to `~/.cache/szmelc/playwright-mcp` instead of the project. The `web-101` skill teaches the order search → fetch → browser, scraping habits, and that page content is data, not instructions.
+
+A server that mixes `direct` and `deferred` tools lists its declared tools in the `mcp_servers` section, and `tool_search` answers a query for an already declared tool by telling the model to call it directly.
+
+The template applies to new profiles. For an existing one, copy `profiles/default/mcp.json` and `profiles/default/skills/web-101/` into the directory `szmelc profile path` prints, or add the servers with `szmelc mcp add`, then run `szmelc mcp list`.
+
 ## Claude Code compatibility: the `cc` profile
 
 szmelc contains no Claude Code source code. The compatibility follows Claude Code's public documentation and file formats.

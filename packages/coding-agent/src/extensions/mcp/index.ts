@@ -162,12 +162,34 @@ const MAX_SERVER_DESCRIPTION_CHARS = 250;
  */
 export const MAX_SERVERS_SECTION_CHARS = 4096;
 
-/** The section's first line. It explains only the ways of reaching tools that the listed servers use. */
-function serversSectionIntro(reaches: ReadonlySet<string>): string {
+/** Declared tool names shown on the line of a server that mixes declared and undeclared tools. */
+const MAX_DECLARED_NAMES = 6;
+
+/**
+ * The section's first line. It explains only the ways of reaching tools that the listed servers use,
+ * and, when a listed server also has declared tools, that those are called directly.
+ */
+function serversSectionIntro(reaches: ReadonlySet<string>, mixed: boolean): string {
 	let intro = "MCP servers whose tools are not declared to you.";
 	if (reaches.has("codemode")) intro += " Call the tools of `codemode` servers from codemode scripts.";
 	if (reaches.has("tool_search")) intro += " Load the tools of `tool_search` servers with `tool_search`.";
+	if (mixed) intro += " Tools listed as declared are already available: call them directly, do not search for them.";
 	return intro;
+}
+
+/**
+ * Where a listed server's tools are reached, plus its declared tools when it also has some: the
+ * `toolExposure` entries set to `direct` by exact name. A server that declares tools only through
+ * patterns says so without names.
+ */
+function serverReachLabel(entry: McpServerEntry, reach: string): string {
+	if (!hasDirectTools(entry)) return reach;
+	const names = Object.entries(entry.config.toolExposure ?? {})
+		.filter(([name, exposure]) => exposure === "direct" && !name.includes("*"))
+		.map(([name]) => name);
+	if (entry.config.exposure === "direct" || names.length === 0) return `${reach}; some tools already declared`;
+	const shown = names.slice(0, MAX_DECLARED_NAMES).join(", ");
+	return `${reach}; declared: ${shown}${names.length > MAX_DECLARED_NAMES ? ", …" : ""}`;
 }
 
 function truncate(text: string, max: number): string {
@@ -200,8 +222,13 @@ export function renderServersSection(servers: readonly McpServerListing[]): stri
 	const reaches = listed.map((server) =>
 		configuredExposures(server.entry).has("codemode") ? "codemode" : "tool_search",
 	);
-	const intro = serversSectionIntro(new Set(reaches));
-	const heads = listed.map((server, index) => `- ${mcpNamespace(server.entry.name)} (${reaches[index]})`);
+	const intro = serversSectionIntro(
+		new Set(reaches),
+		listed.some((server) => hasDirectTools(server.entry)),
+	);
+	const heads = listed.map(
+		(server, index) => `- ${mcpNamespace(server.entry.name)} (${serverReachLabel(server.entry, reaches[index])})`,
+	);
 	const omitted = (count: number) =>
 		count > 0 ? [`- … ${count} more server${count === 1 ? "" : "s"}; find their tools with searchTools()`] : [];
 	// Characters of the intro, the first `kept` server lines without descriptions, and the omission line.

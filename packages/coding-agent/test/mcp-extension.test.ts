@@ -850,6 +850,29 @@ describe("MCP servers section", () => {
 		expect(renderServersSection([server("direct", "Declared.", "direct")])).toBeUndefined();
 	});
 
+	it("names the declared tools of a server that mixes declared and deferred tools", () => {
+		const mixed = (name: string, exposure: "deferred" | "direct", toolExposure: Record<string, string>) => ({
+			entry: { name, config: { command: "x", exposure, toolExposure }, source: "test" },
+		});
+		const tools = Object.fromEntries(Array.from({ length: 8 }, (_, index) => [`t${index}`, "direct"]));
+		const section =
+			renderServersSection([
+				mixed("browser", "deferred", { navigate: "direct", click: "direct", run_unsafe: "hidden" }),
+				mixed("many", "deferred", tools),
+				mixed("pattern", "deferred", { "read_*": "direct" }),
+				mixed("mostly", "direct", { extra: "deferred" }),
+			] as Parameters<typeof renderServersSection>[0]) ?? "";
+		const [intro, ...lines] = section.split("\n");
+		expect(intro).toContain("Tools listed as declared are already available: call them directly");
+		expect(lines).toEqual([
+			"- mcp__browser (tool_search; declared: navigate, click)",
+			"- mcp__many (tool_search; declared: t0, t1, t2, t3, t4, t5, …)",
+			"- mcp__mostly (tool_search; some tools already declared)",
+			"- mcp__pattern (tool_search; some tools already declared)",
+		]);
+		expect(renderServersSection([server("later", undefined, "deferred")])).not.toContain("already available");
+	});
+
 	it("shortens descriptions to fit the size limit", () => {
 		const servers = Array.from({ length: 40 }, (_, index) => server(`server${index}`, "x".repeat(400)));
 		const section = renderServersSection(servers) ?? "";

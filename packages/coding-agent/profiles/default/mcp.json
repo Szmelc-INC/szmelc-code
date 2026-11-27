@@ -1,0 +1,86 @@
+{
+	"mcpServers": {
+		"websearch": {
+			"description": "Web search without API keys (DuckDuckGo by default; engines: duckduckgo, bing, brave, startpage). Step 1 of any web task: get candidate URLs, then read them with fetch.",
+			"command": "npx",
+			"args": [
+				"-y",
+				"open-websearch@2.2.0"
+			],
+			"env": {
+				"MODE": "stdio",
+				"DEFAULT_SEARCH_ENGINE": "duckduckgo",
+				"ALLOWED_SEARCH_ENGINES": "duckduckgo,bing,brave,startpage",
+				"SEARCH_MODE": "request",
+				"MCP_TOOL_FETCH_WEB_NAME": "<disabled>",
+				"MCP_TOOL_FETCH_GITHUB_NAME": "<disabled>",
+				"MCP_TOOL_FETCH_LINUXDO_NAME": "<disabled>",
+				"MCP_TOOL_FETCH_CSDN_NAME": "<disabled>",
+				"MCP_TOOL_FETCH_JUEJIN_NAME": "<disabled>"
+			},
+			"exposure": "direct",
+			"timeout": 120
+		},
+		"fetch": {
+			"description": "Read one URL as clean Markdown. Step 2: read pages that search found. Long pages are cut at max_length; call again with start_index to read on. Use the browser only if this returns an empty or JavaScript-only page.",
+			"command": "uvx",
+			"args": [
+				"mcp-server-fetch==2026.11.4"
+			],
+			"exposure": "direct",
+			"timeout": 120
+		},
+		"playwright": {
+			"description": "Headless Chromium, step 3 when fetch fails (JS pages, clicks, forms). browser_navigate, browser_find, browser_snapshot, browser_click, browser_type are declared: call them directly. Pass a ref from browser_find as target.",
+			"command": "npx",
+			"args": [
+				"-y",
+				"@playwright/mcp@0.0.86",
+				"--headless",
+				"--isolated",
+				"--image-responses",
+				"omit",
+				"--output-dir",
+				"~/.cache/szmelc/playwright-mcp",
+				"--output-max-size",
+				"52428800",
+				"--file-paths",
+				"absolute"
+			],
+			"env": {
+				"PLAYWRIGHT_MCP_EXECUTABLE_PATH": "!command -v chromium || command -v chromium-browser || command -v google-chrome-stable || command -v google-chrome"
+			},
+			"exposure": "deferred",
+			"toolExposure": {
+				"browser_navigate": "direct",
+				"browser_navigate_back": "direct",
+				"browser_snapshot": "direct",
+				"browser_find": "direct",
+				"browser_click": "direct",
+				"browser_type": "direct",
+				"browser_press_key": "direct",
+				"browser_wait_for": "direct",
+				"browser_close": "direct",
+				"browser_run_code_unsafe": "hidden"
+			},
+			"timeout": 180
+		},
+		"searxng": {
+			"description": "Self-hosted SearXNG metasearch. Disabled until you run an instance and set SEARXNG_URL; then prefer it over websearch.",
+			"enabled": false,
+			"command": "npx",
+			"args": [
+				"-y",
+				"mcp-searxng@2.12.0"
+			],
+			"env": {
+				"SEARXNG_URL": "!echo \"${SEARXNG_URL:-http://127.0.0.1:8888}\""
+			},
+			"exposure": "direct",
+			"toolExposure": {
+				"web_url_read": "hidden"
+			},
+			"timeout": 120
+		}
+	}
+}
