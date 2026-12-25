@@ -1,4 +1,4 @@
-# Maintainer: serainox420 <serainox@gmail.com>
+# Maintainer: sernik77 <serainox@gmail.com>
 #
 # szmelc code — the fused harness: CC engine (Claude-Code-derived, rebranded),
 # pi-based engine (profiles, local-first models) and the vendored
