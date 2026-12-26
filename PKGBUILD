@@ -20,8 +20,10 @@ depends=('nodejs>=22.19' 'bun' 'curl')
 makedepends=('git' 'npm' 'go>=2:1.27')
 optdepends=('ollama: local models'
             'docker: zero-key router sidecar stack')
-provides=('szmelc-code' 'szmelc-code-git')
-conflicts=('szmelc-code' 'szmelc-code-git')
+provides=('szmelc-code')
+conflicts=('szmelc-code-git')
+# The pre-rename package: a plain -Syu swaps it for this one, no questions.
+replaces=('szmelc-code-git')
 source=("${pkgname}::git+${url}.git#branch=main")
 sha256sums=('SKIP')
 
