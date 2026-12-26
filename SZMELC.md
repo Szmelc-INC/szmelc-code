@@ -28,7 +28,7 @@ npm install --ignore-scripts          # silnik pi
 npm run hydrate:model-data
 bun install --cwd cc-engine           # silnik CC (regeneruje też stuby)
 ln -s "$PWD/bin/szmelc-code" ~/.local/bin/szmelc-code
-szmelc-code --version                      # 2.2.0 (szmelc code)
+szmelc-code --version                      # 2.2.1 (szmelc code)
 szmelc-code --pi --version
 ```
 

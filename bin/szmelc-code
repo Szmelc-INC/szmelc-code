@@ -213,7 +213,30 @@ agent_cmd() {
 
 # ── engines ──────────────────────────────────────────────────────────────────
 
+# ensure_deps prepares the engines' dependencies when the tree has none —
+# a fresh git checkout, or an install that copied the source without
+# node_modules (Szmelc Core's "tree" install, a bare rsync). A tree shipped
+# complete (the PKGBUILD) skips this in one test. Set SZMELC_CODE_SKIP_DEPS=1
+# to manage dependencies yourself.
+ensure_deps() {
+  [ "${SZMELC_CODE_SKIP_DEPS:-0}" = "1" ] && return 0
+  # Sentinels written at the END of each install, so a half-finished one
+  # (interrupted npm ci) does not count as prepared.
+  [ -e "$ROOT/node_modules/.package-lock.json" ] && [ -d "$ROOT/cc-engine/node_modules/.bin" ] && return 0
+  command -v npm >/dev/null 2>&1 || die "npm is missing: this szmelc-code tree has no dependencies and npm is needed to fetch them (node_modules/), or set SZMELC_CODE_SKIP_DEPS=1"
+  note "preparing szmelc-code dependencies (first run in this tree; one-time)…"
+  ( cd "$ROOT" && npm ci --ignore-scripts && npm run hydrate:model-data ) || die "npm prepare failed — run it by hand in $ROOT, or set SZMELC_CODE_SKIP_DEPS=1"
+  if command -v bun >/dev/null 2>&1 || [ -x "$HOME/.bun/bin/bun" ]; then
+    BUN="$(command -v bun || echo "$HOME/.bun/bin/bun")"
+    ( cd "$ROOT/cc-engine" && "$BUN" install && "$BUN" run postinstall ) || die "bun prepare failed for cc-engine — run it by hand, or set SZMELC_CODE_SKIP_DEPS=1"
+  else
+    note "bun not found: the CC engine will not start until 'bun install --cwd cc-engine' runs (the pi engine is ready)"
+  fi
+  note "dependencies ready"
+}
+
 run_cc_engine() {
+  ensure_deps
   command -v bun >/dev/null 2>&1 || [ -x "$HOME/.bun/bin/bun" ] && export PATH="$HOME/.bun/bin:$PATH"
   command -v bun >/dev/null 2>&1 || die "bun is required for the CC engine (curl -fsSL https://bun.sh/install | bash)  — or run the pi engine: szmelc-code --pi"
   if [ "${WITH_ROUTER:-0}" = "1" ]; then
@@ -308,6 +331,7 @@ models_cmd() {
 
 
 run_pi_engine() {
+  ensure_deps
   # --import takes a module specifier, so pass the resolver as a file URL (raw paths break on #, ?, %).
   RESOLVER_URL="$(node -p 'require("node:url").pathToFileURL(process.argv[1]).href' "$PI_ENGINE/src/experimental/source-resolver.ts")"
   exec node --import "$RESOLVER_URL" "$PI_ENGINE/src/cli.ts" "$@"

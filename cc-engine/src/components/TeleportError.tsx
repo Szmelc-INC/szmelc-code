@@ -152,8 +152,8 @@ export function TeleportError(t0) {
         }
         let t10;
         if ($[17] === Symbol.for("react.memo_cache_sentinel")) {
-          t10 = <Dialog title="Log in to szmelc" onCancel={onCancel}>{t9}<Select options={[{
-              label: "Login with szmelc account",
+          t10 = <Dialog title="Log in to szmelc-code" onCancel={onCancel}>{t9}<Select options={[{
+              label: "Login with szmelc-code account",
               value: "login"
             }, {
               label: "Exit",
