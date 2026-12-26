@@ -158,6 +158,7 @@ export function createContextLedgerExtension(): ExtensionFactory {
 		pi.on("turn_end", (event, ctx) => {
 			const contextWindow = ctx.model?.contextWindow ?? 0;
 			if (contextWindow <= 0 || !enabled()) return undefined;
+			if (!memoryPath) bindSession(ctx);
 			latest = ctx;
 			const edits = planEvictions(event.context.contextEntries, contextWindow);
 			if (rollingOn()) {
@@ -178,7 +179,7 @@ export function createContextLedgerExtension(): ExtensionFactory {
 }
 
 /** The memory file of the session a /new left, for both the default and a `{session}` path. */
-function previousMemoryPath(previousSessionFile: string, memoryFile: string): string {
+export function previousMemoryPath(previousSessionFile: string, memoryFile: string): string {
 	const id =
 		basename(previousSessionFile)
 			.replace(/\.jsonl$/, "")

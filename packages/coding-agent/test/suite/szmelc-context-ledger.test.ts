@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
@@ -7,6 +9,7 @@ import type { Settings } from "../../src/core/settings-manager.ts";
 import { EVICTED_PREFIX } from "../../src/extensions/context-ledger/eviction.ts";
 import { createContextLedgerExtension } from "../../src/extensions/context-ledger/index.ts";
 import { isLedger, LEDGER_KIND, type Ledger } from "../../src/extensions/context-ledger/ledger.ts";
+import { MEMORY_PREFIX, ROLLING_PREFIX } from "../../src/extensions/context-ledger/rolling.ts";
 import { createHarness, createTestUiContext, type Harness } from "./harness.ts";
 
 const LEDGER_ON: Partial<Settings> = {
@@ -182,5 +185,62 @@ describe("context-ledger extension", () => {
 		expect(notifications.some((message) => message.startsWith("No progress over the last 3 compactions"))).toBe(true);
 		// The faux provider dequeues the response even for an aborted request.
 		expect(harness.session.messages.at(-1)).toMatchObject({ role: "assistant", stopReason: "aborted", content: [] });
+	});
+
+	it("rolls the oldest history into one-liners during a run and brings the memory back after compaction", async () => {
+		const harness = await createHarness({
+			settings: {
+				...LEDGER_ON,
+				compaction: { keepRecentTokens: 50, reserveTokens: 100 },
+				rollingCompaction: { model: "none", shortAt: 1_000, shortSpan: 300, longAt: 0, keepRecentTokens: 400 },
+			},
+			models: [{ id: "local", contextWindow: 100_000 }],
+			tools: [bashTool((command) => `${command}: ${"o".repeat(1_600)}`)],
+			extensionFactories: [createContextLedgerExtension()],
+		});
+		harnesses.push(harness);
+		harness.settingsManager.setNestedSetting(
+			"rollingCompaction",
+			"memoryFile",
+			join(harness.tempDir, "{session}.session.md"),
+		);
+		const requests: string[] = [];
+		const steps = Array.from({ length: 8 }, (_, i) =>
+			fauxAssistantMessage(fauxToolCall("bash", { command: `step ${i}` }), { stopReason: "toolUse" }),
+		);
+		harness.setResponses([
+			...steps,
+			(context) => {
+				requests.push(JSON.stringify(context.messages));
+				return fauxAssistantMessage("All steps done.");
+			},
+		]);
+
+		await harness.session.prompt("Run the eight steps.");
+
+		const edits = harness.sessionManager.getBranch().filter((entry) => entry.type === "context_edit");
+		expect(edits.length).toBeGreaterThan(1);
+		// The goal stays verbatim in front of the lines; the oldest steps are gone from the request.
+		expect(requests[0]).toContain("Run the eight steps.");
+		expect(requests[0]).toContain(ROLLING_PREFIX);
+		expect(requests[0]).not.toContain("step 0: ooo");
+		expect(requests[0]).toContain("step 7: ooo");
+
+		const memory = join(harness.tempDir, `${harness.sessionManager.getSessionId()}.session.md`);
+		expect(existsSync(memory)).toBe(true);
+		const lines = readFileSync(memory, "utf8")
+			.split("\n")
+			.filter((line) => line.startsWith("- "));
+		expect(lines.length).toBeGreaterThan(0);
+		expect(lines[0]).toMatch(/^- \S+Z \[short \d+\.\dk@\d+\.\dk \S+\.\.\S+ n=\d+ extract\] .*\$ step 0/);
+
+		await harness.session.compact();
+
+		const reinjected = harness.sessionManager
+			.getBranch()
+			.filter((entry) => entry.type === "custom_message" && entry.customType === "rolling-memory");
+		expect(reinjected).toHaveLength(1);
+		expect(JSON.stringify(reinjected[0])).toContain(MEMORY_PREFIX);
+		expect(JSON.stringify(harness.session.messages)).toContain("$ step 0");
 	});
 });
