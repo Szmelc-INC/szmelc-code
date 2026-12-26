@@ -1,5 +1,9 @@
 # szmelc code
 
+[![CI](https://github.com/Szmelc-INC/szmelc-code/actions/workflows/ci.yml/badge.svg)](https://github.com/Szmelc-INC/szmelc-code/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-105c5c.svg)](LICENSE)
+[![profile](https://img.shields.io/badge/cc--engine-UNLICENSED-b83a3a)](docs/SZMELC-FUSE.md)
+
 A terminal coding agent built for local, self-hosted models that also speaks the configuration formats of other agent harnesses. Every configuration is a separate profile, and one flag or command switches between them.
 
 szmelc code is a fusion of two engines and a router:
