@@ -11,6 +11,7 @@ that already owns that concern — nothing is bolted on twice.
 | **Qwen Code** | DashScope/qwen3-coder + Qwen config surface | router route `qwen:` (alibaba → modelscope fallback chain); `--preset qwen` reads `QWEN_API_KEY`/`DASHSCOPE_API_KEY`/`MODELSCOPE_API_KEY`; the pi engine additionally has a full `qwen` profile compat |
 | **opencode** | 200+ provider catalog (models.dev-style), Agent Skills standard dirs | router `/v1/models` aggregation (44 sources, one endpoint) + `szmelc models`; `.agents/skills` discovery in the CC engine |
 | **Hermes Agent (Nous)** | tool breadth (60+ tools, gateway, memory, cron, messaging) | not re-implemented: the CC engine already ships the equivalents (MCP for breadth, auto-memory, cron tool, hooks); everything Hermes exposes is reachable via MCP servers configured in any supported scope |
+| **WRAPI** | free web AI chats (Google AI Mode, ChatGPT, Mercury, …) as one more model source — and its tools (`wrapi_ask/say/chain/batch/agent`) + `delegate` skill so a session on any model can hand volume work to the web AIs | router `wrapi` source (models: every driver + `auto` + `pool`, live catalog; route alias `web`) + dispatcher `--preset wrapi` (model `wrapi/SZMELC_WRAPI_MODEL`, default `auto`); `wrapi harness add szmelc` registers the MCP tools in `~/.agents/mcp.json` and installs `wrapi-delegate`/`wrapi-chains` into `~/.agents/skills`; `szmelc mcp` manages that registry and `szmelc agent …` (Szmelc Core) reaches it all |
 | **Claude Code** (upstream of cc-engine) | the whole interaction model | cc-engine — with Anthropic's remote release gates removed |
 
 ## Model presets
@@ -20,19 +21,25 @@ szmelc --preset glm         # Z.ai GLM Coding Plan, Anthropic protocol, direct
                             #   env: ZAI_API_KEY   (model: SZMELC_GLM_MODEL, default glm-4.6)
 szmelc --preset deepseek    # via router: deepseek/deepseek-chat
                             #   env: DEEPSEEK_API_KEY
+szmelc --preset wrapi       # via router: wrapi/auto — free web AI chats (WRAPI)
+                            #   env: SZMELC_WRAPI_MODEL (driver id, auto or pool);
+                            #   needs the wrapi daemon: wrapi daemon start
 szmelc --preset qwen        # via router: alibaba/qwen3-coder-plus
                             #   env: QWEN_API_KEY | DASHSCOPE_API_KEY | MODELSCOPE_API_KEY
 szmelc --preset openrouter  # via router (SZMELC_OPENROUTER_MODEL to pick)
                             #   env: OPENROUTER_API_KEY
 szmelc --preset ollama      # via router: first local Ollama model
-szmelc --preset auto        # first preset whose key is present (default behavior)
+szmelc --preset auto        # glm if ZAI_API_KEY, else wrapi when its daemon answers,
+                            #   then the first preset whose key is present
 szmelc models               # full router catalog + preset list
 ```
 
 All non-GLM presets ride the szmelc-router (`--with-router` is implied):
-the CC engine speaks the Anthropic protocol to `http://127.0.0.1:8787/v1/messages`,
+the CC engine speaks the Anthropic protocol to `http://127.0.0.1:8788/v1/messages`,
 the router translates to each source's native OpenAI-compatible API, with
-failover across the whole chain.
+failover across the whole chain. The router listens on **8788**: WRAPI, the
+free web-AI sidecar, owns 8787, and the two must never be confused — the
+health check asks `/v1/route`, which only the router answers.
 
 ## ZCode resource compat (details)
 

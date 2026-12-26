@@ -8,12 +8,14 @@ Osobisty harness AI do pracy z kodem. `bin/szmelc` jest dispatcherem dwóch siln
 Najważniejsze różnice silnika pi względem pi:
 
 - **Profile.** Każdy profil to osobny, kompletny katalog agenta: ustawienia, modele, klucze, MCP, sesje, rozszerzenia, skille, prompty, motywy i pliki kontekstu. Przełączasz je flagą, komendą CLI albo `/profile` w sesji.
-- **Lokalne modele bez konfiguracji.** Ollama, LM Studio i vLLM są wykrywane automatycznie. Modele bez natywnego tool-callingu dostają narzędzia przez prompt.
+- **Lokalne modele bez konfiguracji.** Ollama, LM Studio i vLLM są wykrywane automatycznie, podobnie demon WRAPI — jego drivery (Google AI Mode, ChatGPT…), `auto`, `pool` i modele chainów wchodzą jako provider `wrapi`. Modele bez natywnego tool-callingu dostają narzędzia przez prompt.
 - **Zgodność z Claude Code jako profil `cc`.** Obejmuje `CLAUDE.md` z `@importami`, skille, komendy, MCP, uprawnienia, hooki i agentów z `~/.claude` oraz `.claude/`.
 - **Inne harnessy jako profile.** Gotowe są `codex`, `gemini`, `qwen`, `opencode` i `pi`. Każdy czyta pliki „swojego” narzędzia, ale ma własne ustawienia i sesje.
 - **Sub-agenci.** Narzędzie `subagent` deleguje zadanie do drugiego szmelca, innego profilu albo zewnętrznego CLI (codex, gemini, opencode…).
 
 - **szmelc-router** (vendored, MIT) — bramka zgodna z OpenAI i Anthropic przed darmowymi, klucz-less i lokalnymi źródłami modeli. `szmelc --with-router` łączy silnik CC z routerem, więc natywny protokół Claude Code napędza Ollamę i resztę. Tłumaczenie `/v1/messages` (streaming + tool use) żyje upstream w [szmelc-router](https://github.com/Szmelc-INC/szmelc-router).
+
+- **WRAPI jako darmowe modele z webu.** `szmelc --preset wrapi` puszcza silnik CC przez router na `wrapi/auto` (albo konkretny driver, albo `pool`; env `SZMELC_WRAPI_MODEL`). Router słucha na **8788** — 8787 należy do WrAPI, więc nigdy nie pomyli jednego z drugim. `wrapi harness add szmelc` rejestruje narzędzia `wrapi_*` (ask/say/chain/batch/agent) w `~/.agents/mcp.json` i wgrywa skille `wrapi-delegate` i `wrapi-chains`, więc sesja na web-AI czata jak wrapi chat, a całą resztę (fn/chain/agent/digest/ask) deleguje tymi narzędziami. Rejestrem zarządza `szmelc mcp`, a całe zestawienie widać przez `szmelc agent` (Szmelc Core).
 
 Kod Claude Code nie był używany w silniku pi. Zgodność z CC opiera się wyłącznie na publicznej dokumentacji i formatach plików. Silnik CC natomiast **zawiera** wyciekły kod Anthropic — patrz ostrzeżenie licencyjne w `docs/SZMELC-FUSE.md`.
 

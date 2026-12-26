@@ -1,7 +1,8 @@
 /**
- * Local model servers as providers, found without configuration: Ollama, LM Studio and vLLM on their
- * default local addresses, or the ones OLLAMA_HOST, LMSTUDIO_BASE_URL and VLLM_BASE_URL name. Models
- * without native tool calling get tools through the prompt. The CLI loads it as a built-in extension.
+ * Local model servers as providers, found without configuration: Ollama, LM Studio, vLLM and WRAPI on
+ * their default local addresses, or the ones OLLAMA_HOST, LMSTUDIO_BASE_URL, VLLM_BASE_URL and
+ * WRAPI_BASE_URL name. Models without native tool calling get tools through the prompt. The CLI loads
+ * it as a built-in extension.
  */
 
 import { getAgentDir } from "../../config.ts";
@@ -14,11 +15,11 @@ import {
 	OLLAMA_PROVIDER_ID,
 	ollamaServerUrl,
 } from "./ollama.ts";
-import { createLocalProvider, LM_STUDIO, normalizeServerUrl, VLLM } from "./openai-local.ts";
+import { createLocalProvider, LM_STUDIO, normalizeServerUrl, VLLM, WRAPI } from "./openai-local.ts";
 import { streamWithPromptedTools } from "./prompted-tools.ts";
 
 /** The providers of the local model servers, refreshed together when their settings change. */
-export const LOCAL_MODEL_PROVIDER_IDS: readonly string[] = [OLLAMA_PROVIDER_ID, LM_STUDIO.id, VLLM.id];
+export const LOCAL_MODEL_PROVIDER_IDS: readonly string[] = [OLLAMA_PROVIDER_ID, LM_STUDIO.id, VLLM.id, WRAPI.id];
 
 // Startup waits at most this long for the local servers (setting `localModels.startupProbeMs`); one that is
 // not running refuses at once.
@@ -38,7 +39,11 @@ export function createLocalModelsExtension(): ExtensionFactory {
 		});
 		const settings = (): LocalModelsSettings => (sessionStarted ? (pi.getSettings().localModels ?? {}) : startup);
 		const ollama = createOllamaProvider(settings);
-		const backends = [...(startup.lmStudio === false ? [] : [LM_STUDIO]), ...(startup.vllm === false ? [] : [VLLM])];
+		const backends = [
+			...(startup.lmStudio === false ? [] : [LM_STUDIO]),
+			...(startup.vllm === false ? [] : [VLLM]),
+			...(startup.wrapi === false ? [] : [WRAPI]),
+		];
 		const locals = backends.map((backend) => ({
 			backend,
 			controller: createLocalProvider(backend, streamWithPromptedTools),
