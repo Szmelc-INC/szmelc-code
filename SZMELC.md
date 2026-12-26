@@ -1,9 +1,9 @@
 # szmelc code
 
-Osobisty harness AI do pracy z kodem. `bin/szmelc-code` jest dispatcherem dwóch silników i routera:
+Osobisty harness AI do pracy z kodem. `bin/szmelc-code` jest dispatcherem: domyślnie silnik **pi**, opcjonalnie silnik CC, plus router.
 
-- **Silnik CC** (domyślny) — pełne doświadczenie Claude Code (UI React/Ink, narzędzia, skille, MCP), przebrandowane na szmelc-code i naprawione warstwą stubów. **Tylko do użytku prywatnego/lokalnego: snapshot to własność Anthropic (UNLICENSED).** Szczera dokumentacja fuzji: [docs/SZMELC-FUSE.md](docs/SZMELC-FUSE.md).
-- **Silnik pi** (`szmelc-code --pi`) — fork [pi](https://github.com/earendil-works/pi) (licencja MIT, zachowana w `LICENSE`). Konfiguracja: `~/.szmelc/`.
+- **Silnik pi** (domyślny) — fork [pi](https://github.com/earendil-works/pi) (licencja MIT, zachowana w `LICENSE`). Konfiguracja: `~/.szmelc/`.
+- **Silnik CC** (`szmelc-code --cc`, opcjonalny) — pełne doświadczenie Claude Code (UI React/Ink, narzędzia, skille, MCP), przebrandowane na szmelc-code i naprawione warstwą stubów. Od 2.3.0 **nie jest częścią pakietu** — działa tylko w pełnym checkoucie git. **Tylko do użytku prywatnego/lokalnego: snapshot to własność Anthropic (UNLICENSED).** Szczera dokumentacja fuzji: [docs/SZMELC-FUSE.md](docs/SZMELC-FUSE.md).
 
 Najważniejsze różnice silnika pi względem pi:
 
@@ -15,7 +15,7 @@ Najważniejsze różnice silnika pi względem pi:
 
 - **szmelc-router** (vendored, MIT) — bramka zgodna z OpenAI i Anthropic przed darmowymi, klucz-less i lokalnymi źródłami modeli. `szmelc-code --with-router` łączy silnik CC z routerem, więc natywny protokół Claude Code napędza Ollamę i resztę. Tłumaczenie `/v1/messages` (streaming + tool use) żyje upstream w [szmelc-router](https://github.com/Szmelc-INC/szmelc-router).
 
-- **WRAPI jako darmowe modele z webu.** `szmelc-code --preset wrapi` puszcza silnik CC przez router na `wrapi/auto` (albo konkretny driver, albo `pool`; env `SZMELC_WRAPI_MODEL`). Router słucha na **8788** — 8787 należy do WrAPI, więc nigdy nie pomyli jednego z drugim. `wrapi harness add szmelc-code` rejestruje narzędzia `wrapi_*` (ask/say/chain/batch/agent) w `~/.agents/mcp.json` i wgrywa skille `wrapi-delegate` i `wrapi-chains`, więc sesja na web-AI czata jak wrapi chat, a całą resztę (fn/chain/agent/digest/ask) deleguje tymi narzędziami. Rejestrem zarządza `szmelc mcp`, a całe zestawienie widać przez `szmelc agent` (Szmelc Core).
+- **WRAPI jako darmowe modele z webu.** Domyślny silnik pi widzi demona WRAPI jako provider `wrapi`: `--preset wrapi` mapuje na `--model wrapi/auto` (albo konkretny driver, albo `pool`; env `SZMELC_WRAPI_MODEL`), bez routera i bez kluczy. Presety `ollama`/`auto` działają tak samo; `glm`/`deepseek`/`qwen`/`openrouter` zostają przy silniku CC (`--cc`, przez router na **8788** — 8787 należy do WrAPI, więc nigdy nie pomyli jednego z drugim). `szmelc-code models` listuje drivery WRAPI i katalog routera. `wrapi harness add szmelc-code` rejestruje narzędzia `wrapi_*` (ask/say/chain/batch/agent) w `~/.agents/mcp.json` i wgrywa skille `wrapi-delegate` i `wrapi-chains`, więc sesja na web-AI czata jak wrapi chat, a całą resztę (fn/chain/agent/digest/ask) deleguje tymi narzędziami. Rejestrem zarządza `szmelc mcp`, a całe zestawienie widać przez `szmelc agent` (Szmelc Core).
 
 Kod Claude Code nie był używany w silniku pi. Zgodność z CC opiera się wyłącznie na publicznej dokumentacji i formatach plików. Silnik CC natomiast **zawiera** wyciekły kod Anthropic — patrz ostrzeżenie licencyjne w `docs/SZMELC-FUSE.md`.
 
@@ -26,13 +26,12 @@ git clone https://github.com/Szmelc-INC/szmelc-code.git
 cd szmelc-code
 npm install --ignore-scripts          # silnik pi
 npm run hydrate:model-data
-bun install --cwd cc-engine           # silnik CC (regeneruje też stuby)
+bun install --cwd cc-engine           # OPCJONALNIE: silnik CC (regeneruje też stuby)
 ln -s "$PWD/bin/szmelc-code" ~/.local/bin/szmelc-code
-szmelc-code --version                      # 2.2.1 (szmelc code)
-szmelc-code --pi --version
+szmelc-code --version                      # 2.3.0 (szmelc code) <- silnik pi, domyślny
 ```
 
-`bin/szmelc-code` uruchamia oba silniki bezpośrednio ze źródeł (Node ≥ 22.19 dla pi, Bun dla CC) i nie wymaga budowania. `szmelc-code router start|stop|status` zarządza routerem, a `--with-router` łączy silnik CC z routerem. Działa też przez dowiązanie symboliczne.
+`bin/szmelc-code` uruchamia silnik pi bezpośrednio ze źródeł (Node ≥ 22.19; Bun tylko dla opcjonalnego `--cc`) i nie wymaga budowania. `szmelc-code router start|stop|status` zarządza routerem, a `--with-router` łączy silnik CC z routerem. Działa też przez dowiązanie symboliczne.
 
 ### Aktualizacja i zmiana wersji
 
