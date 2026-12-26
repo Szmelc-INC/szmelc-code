@@ -4,10 +4,12 @@
 #   szmelc [args...]            CC engine (default; Claude-Code-derived)
 #   szmelc --pi [args...]       pi-based engine (profiles, local-first models)
 #   szmelc --with-router ...    run the CC engine through szmelc-router
-#   szmelc --preset glm|deepseek|qwen|openrouter|ollama|auto
+#   szmelc --preset glm|wrapi|deepseek|qwen|openrouter|ollama|auto
 #                               wire the CC engine to a model source (AMALGAM)
 #   szmelc models               list router models + presets
 #   szmelc router <cmd>         manage the szmelc-router daemon
+#   szmelc mcp <cmd>            Agent Skills MCP registry: list | add | remove
+#   szmelc agent <verb> […]     forward to the Szmelc Core manager (toolkit verbs)
 #
 # Put it on PATH with a symlink:
 #   ln -s "$(pwd)/bin/szmelc" ~/.local/bin/szmelc
@@ -28,7 +30,11 @@ if [ -z "${SZMELC_ROUTER_BIN:-}" ] && [ -x "$ROOT/bin/szmelc-router" ]; then
 else
   ROUTER_BIN="${SZMELC_ROUTER_BIN:-$HOME/.cache/szmelc/bin/szmelc-router}"
 fi
-ROUTER_URL="${SZMELC_ROUTER_URL:-http://127.0.0.1:8787}"
+# 8788, not WRAPI's 8787: both are localhost daemons, and the router must
+# neither fight WRAPI for the port nor mistake WRAPI's /health for its own.
+ROUTER_URL="${SZMELC_ROUTER_URL:-http://127.0.0.1:8788}"
+WRAPI_URL="${WRAPI_BASE_URL:-http://127.0.0.1:8787}"
+WRAPI_URL="${WRAPI_URL%/v1}"
 ROUTER_PID="$HOME/.cache/szmelc/router.pid"
 ROUTER_LOG="$HOME/.cache/szmelc/router.log"
 
@@ -61,7 +67,13 @@ build_router() {
 }
 
 router_health() {
-  curl -fsS --max-time 2 "$ROUTER_URL/health" >/dev/null 2>&1
+  # Ask something only the router answers: WRAPI on 127.0.0.1:8787 serves
+  # a /health too, and a healthy check must not mistake it for the router.
+  curl -fsS --max-time 2 "$ROUTER_URL/v1/route" >/dev/null 2>&1
+}
+
+wrapi_health() {
+  curl -fsS --max-time 3 "$WRAPI_URL/health" >/dev/null 2>&1
 }
 
 router_start() {
@@ -110,6 +122,92 @@ router_cmd() {
     logs)   if [ -f "$ROUTER_LOG" ]; then tail -n "${2:-50}" "$ROUTER_LOG"; else note "no log yet"; fi ;;
     *)      die "usage: szmelc router start|stop|status|url|config|logs" ;;
   esac
+}
+
+# ── Agent Skills MCP registry (~/.agents/mcp.json) ────────────────────────────
+# The file the CC engine reads at startup, the same one `wrapi harness add
+# szmelc` writes through the manager's `szmelc mcp` (Szmelc Core).
+
+MCP_FILE="$HOME/.agents/mcp.json"
+
+mcp_list() {
+  [ -f "$MCP_FILE" ] || { note "no MCP servers registered yet ($MCP_FILE)"; note "add one: szmelc mcp add NAME -- CMD ARGS…   wrapi: wrapi harness add szmelc"; return 0; }
+  node -e '
+    const fs = require("fs");
+    let d = {};
+    try { d = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; }
+    const s = d.mcpServers || {};
+    for (const k of Object.keys(s).sort()) {
+      const c = s[k].command || "?";
+      const a = Array.isArray(s[k].args) ? " " + s[k].args.join(" ") : "";
+      console.log("  " + k + "  " + c + a);
+    }
+    if (!Object.keys(s).length) console.log("szmelc: no MCP servers registered yet");
+  ' "$MCP_FILE"
+}
+
+mcp_add() { # NAME -- CMD ARGS…
+  [ $# -ge 2 ] || die "usage: szmelc mcp add NAME -- CMD ARGS…"
+  local name="$1"; shift
+  [ "${1:-}" = "--" ] && shift
+  [ $# -ge 1 ] || die "usage: szmelc mcp add NAME -- CMD ARGS…"
+  node -e '
+    const fs = require("fs"), path = require("path");
+    const [file, name, cmd, ...args] = process.argv.slice(1);
+    let d = {};
+    try { d = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; }
+    d.mcpServers ??= {};
+    if (d.mcpServers[name]) { console.error("szmelc: \"" + name + "\" is already registered — szmelc mcp remove " + name + " first"); process.exit(1); }
+    d.mcpServers[name] = args.length ? { command: cmd, args } : { command: cmd };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
+    console.log("szmelc: " + name + " registered (" + file + ")");
+  ' "$MCP_FILE" "$name" "$@"
+}
+
+mcp_remove() {
+  [ $# -eq 1 ] || die "usage: szmelc mcp remove NAME"
+  node -e '
+    const fs = require("fs");
+    const [file, name] = process.argv.slice(1);
+    let d = {};
+    try { d = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; }
+    if (!d.mcpServers || !d.mcpServers[name]) { console.error("szmelc: \"" + name + "\" is not registered"); process.exit(1); }
+    delete d.mcpServers[name];
+    fs.writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
+    console.log("szmelc: " + name + " removed");
+  ' "$MCP_FILE" "$1"
+}
+
+mcp_cmd() {
+  case "${1:-list}" in
+    list)   mcp_list ;;
+    add)    shift; mcp_add "$@" ;;
+    remove) shift; mcp_remove "$@" ;;
+    *)      die "usage: szmelc mcp [list|add|remove] …" ;;
+  esac
+}
+
+# ── agent: the Szmelc Core manager owns the toolkit verbs ────────────────────
+
+manager_bin() {
+  local self other
+  self="$(readlink -f "${BASH_SOURCE[0]}")" || return 1
+  if other="$(command -v szmelc)" && [ "$(readlink -f "$other")" != "$self" ]; then
+    printf '%s' "$other"; return 0
+  fi
+  if [ -x "$HOME/.local/bin/szmelc" ] && [ "$(readlink -f "$HOME/.local/bin/szmelc")" != "$self" ]; then
+    printf '%s' "$HOME/.local/bin/szmelc"; return 0
+  fi
+  return 1
+}
+
+agent_cmd() {
+  local mgr
+  if mgr="$(manager_bin)"; then
+    exec "$mgr" agent "$@"
+  fi
+  die "szmelc agent lives in Szmelc Core (github.com/Szmelc-INC/szmelc-core) — install the manager, then run szmelc agent again"
 }
 
 # ── engines ──────────────────────────────────────────────────────────────────
@@ -181,8 +279,14 @@ preset_ollama() {
   fi
 }
 
+preset_wrapi() {
+  wrapi_health || die "wrapi is not answering at $WRAPI_URL — start it with: wrapi daemon start (then wrapi harness add szmelc connects its tools)"
+  preset_via_router "wrapi/${SZMELC_WRAPI_MODEL:-auto}"
+}
+
 preset_auto() {
   if [ -n "${ZAI_API_KEY:-}" ]; then preset_glm;
+  elif wrapi_health; then preset_wrapi;
   elif [ -n "${DEEPSEEK_API_KEY:-}" ]; then preset_deepseek;
   elif [ -n "${QWEN_API_KEY:-}${DASHSCOPE_API_KEY:-}" ]; then preset_qwen;
   elif [ -n "${OPENROUTER_API_KEY:-}" ]; then preset_openrouter;
@@ -198,7 +302,7 @@ models_cmd() {
     echo "router not running — start it with: szmelc router start"
   fi
   echo
-  echo "presets: glm deepseek qwen openrouter ollama auto   (szmelc --preset <name>)"
+  echo "presets: glm wrapi deepseek qwen openrouter ollama auto   (szmelc --preset <name>)"
 }
 
 
@@ -221,6 +325,8 @@ while [ $# -gt 0 ]; do
     --cc)          ENGINE="cc"; shift ;;
     --with-router) WITH_ROUTER=1; shift ;;
     router)        shift; router_cmd "$@"; exit $? ;;
+    mcp)           shift; mcp_cmd "$@"; exit $? ;;
+    agent|agents)  shift; agent_cmd "$@"; exit $? ;;
     --preset)      shift; PRESET="${1:-}"; shift ;;
     --preset=*)    PRESET="${1#--preset=}"; shift ;;
     models)        shift; models_cmd; exit 0 ;;
@@ -236,12 +342,13 @@ if [ -n "${PRESET:-}" ]; then
   if [ "$ENGINE" != "cc" ]; then die "--preset works with the CC engine (default); --pi uses profiles"; fi
   case "$PRESET" in
     glm)        preset_glm ;;
+    wrapi)      preset_wrapi ;;
     deepseek)   preset_deepseek ;;
     qwen)       preset_qwen ;;
     openrouter) preset_openrouter ;;
     ollama)     preset_ollama ;;
     auto)       preset_auto ;;
-    *)          die "unknown preset '$PRESET' (glm deepseek qwen openrouter ollama auto)" ;;
+    *)          die "unknown preset '$PRESET' (glm wrapi deepseek qwen openrouter ollama auto)" ;;
   esac
 fi
 
