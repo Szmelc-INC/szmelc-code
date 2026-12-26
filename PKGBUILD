@@ -1,22 +1,24 @@
 # Maintainer: sernik77 <serainox@gmail.com>
 #
-# szmelc code — the fused harness: CC engine (Claude-Code-derived, rebranded),
-# pi-based engine (profiles, local-first models) and the vendored
-# szmelc-router gateway, wired together by bin/szmelc-code.
+# szmelc code — the pi-based terminal coding harness (profiles, local-first
+# models, WRAPI web AIs as models) plus the vendored szmelc-router gateway,
+# wired together by bin/szmelc-code. The Claude-Code-derived CC engine stays
+# optional: it is NOT shipped (since 2.3.0 the pi engine is the default) — a
+# full git checkout of the repo can still run it via `szmelc-code --cc`.
 #
 # This is a *source* package: it installs the tree WITH its dependencies and
-# runs the engines from it (neither engine has a build step; the dispatcher
-# also self-prepares dependencies on first run when a tree has none). The
+# runs the engine from it (no build step for pi; the dispatcher also
+# self-prepares dependencies on first run when a tree has none). The
 # vendored szmelc-router is the only compiled artifact. The version comes
 # from the v* release tags, like the rest of the Szmelc family.
 pkgname=szmelc-code
-pkgver=2.2.1
+pkgver=2.3.0
 pkgrel=1
-pkgdesc="szmelc code — fused terminal coding harness: CC engine + pi engine + szmelc-router gateway (OpenAI/Anthropic compatible)"
+pkgdesc="szmelc code — terminal coding harness: pi engine (profiles, local models, WRAPI web AIs) + szmelc-router gateway (OpenAI/Anthropic compatible)"
 arch=('x86_64' 'aarch64')
 url="https://github.com/Szmelc-INC/szmelc-code"
 license=('MIT')
-depends=('nodejs>=22.19' 'bun' 'curl')
+depends=('nodejs>=22.19' 'curl')
 makedepends=('git' 'npm' 'go>=2:1.27')
 optdepends=('ollama: local models'
             'docker: zero-key router sidecar stack')
@@ -39,10 +41,6 @@ prepare() {
   # pi engine: deps + model catalog (git-ignored data the engine needs).
   npm install --ignore-scripts
   npm run hydrate:model-data
-  # CC engine: deps; then regenerate the stub layer explicitly (bun may
-  # block lifecycle scripts) — scripts/generate-szmelc-stubs.mjs repairs
-  # the modules absent from the leaked snapshot.
-  (cd cc-engine && bun install && bun run postinstall)
 }
 
 build() {
@@ -66,15 +64,12 @@ build() {
 
 check() {
   cd "${pkgname}"
-  export PATH="$(dirname "$(command -v bun)"):$PATH"
   bash -n bin/szmelc-code
-  # CC engine boots and reports the szmelc-code identity (absolute preloads:
-  # bun resolves relative ones against the entry file's package root).
-  bun --preload "$PWD/cc-engine/scripts/bun-plugin-shims.ts" \
-      --preload "$PWD/cc-engine/src/shims/macro.ts" \
-      cc-engine/src/entrypoints/cli.tsx --version
-  # pi engine answers with its own version.
-  ./bin/szmelc-code --pi --version >/dev/null
+  # pi engine answers with its own version (and it is the default engine now:
+  # no --pi flag needed).
+  ./bin/szmelc-code --version >/dev/null
+  # The CC engine is not shipped: asking for it must fail with guidance, not crash.
+  ./bin/szmelc-code --cc --version 2>/dev/null && { echo "--cc unexpectedly succeeded"; return 1; }
   # Router: fast subset of the Go test suite (full suite lives upstream).
   export GOPATH="${srcdir}/gopath"
   (cd szmelc-router && go test ./internal/config/ ./internal/server/ -run 'TestMessages|TestConfig')
@@ -82,16 +77,17 @@ check() {
 
 package() {
   cd "${pkgname}"
-  # Install the checkout (the engines run from source by design) — WITH its
-  # installed dependencies. The engines resolve every import (lodash-es,
-  # @ant/* stubs, workspace packages) from node_modules at runtime; without
-  # them the installed tree cannot even boot (Cannot find module …). The
-  # workspaces symlinks in root node_modules stay relative, so the copy
-  # keeps resolving inside /usr/lib/szmelc-code.
+  # Install the checkout (the engine runs from source by design) — WITH its
+  # installed dependencies. The pi engine resolves every import (workspace
+  # packages, node_modules) at runtime; without them the installed tree
+  # cannot even boot (Cannot find module …). The workspaces symlinks in
+  # root node_modules stay relative, so the copy keeps resolving inside
+  # /usr/lib/szmelc-code. cc-engine is deliberately NOT shipped: the
+  # dispatcher treats its absence as "optional engine not installed".
   local dest="${pkgdir}/usr/lib/szmelc-code"
   install -d "${dest}" "${pkgdir}/usr/bin" "${pkgdir}/usr/share/licenses/${pkgname}"
   cp -a --no-preserve=ownership \
-      bin cc-engine packages szmelc-router node_modules \
+      bin packages szmelc-router node_modules \
       package.json package-lock.json tsconfig.json tsconfig.base.json \
       biome.json vitest.base.ts scripts flake.nix flake.lock nix \
       README.md SZMELC.md LICENSE docs AGENTS.md SECURITY.md CONTRIBUTING.md \

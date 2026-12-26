@@ -6,15 +6,15 @@
 
 A terminal coding agent built for local, self-hosted models that also speaks the configuration formats of other agent harnesses. Every configuration is a separate profile, and one flag or command switches between them.
 
-szmelc code is a fusion of two engines and a router:
+szmelc code is the **pi engine** plus a router, with an optional second engine:
 
-- **CC engine** (default) — the full Claude Code experience (React/Ink UI, tools, skills, MCP), rebuilt from a leaked source snapshot, rebranded as szmelc-code and repaired with a generated stub layer. **Private/local use only: the snapshot is Anthropic proprietary source (UNLICENSED).** See [docs/SZMELC-FUSE.md](docs/SZMELC-FUSE.md) for the honest details.
-- **pi engine** (`szmelc-code --pi`) — a fork of [pi](https://github.com/earendil-works/pi) (MIT). It keeps pi's agent, terminal UI, sessions, extensions and SDK, and adds:
+- **pi engine** (default) — a fork of [pi](https://github.com/earendil-works/pi) (MIT). It keeps pi's agent, terminal UI, sessions, extensions and SDK, and adds:
   - **Profiles.** A profile is a complete, independent agent directory: settings, models, credentials, MCP servers, sessions, extensions, skills, prompt templates, themes and context-file rules.
   - **Local models without configuration.** Ollama, LM Studio and vLLM servers are found at startup and their models appear as providers, and so is a WRAPI daemon: its web AI drivers, `auto`, `pool` and chain models show up as the `wrapi` provider. Models without native tool calling get tools through the prompt.
   - **A Claude Code compatible profile.** The `cc` profile reads `CLAUDE.md` files with `@imports`, Claude Code skills, commands, agents and MCP servers, and enforces the permission rules and command hooks in Claude Code's `settings.json` files.
   - **Profiles for other harnesses.** `codex`, `gemini`, `qwen`, `opencode` and `pi` read the context files, skills, prompts and MCP servers of those tools.
   - **Subagents.** The `subagent` tool hands a task to a fresh szmelc-code process, to another profile, or to another agent CLI.
+- **CC engine** (`szmelc-code --cc`, optional) — the full Claude Code experience (React/Ink UI, tools, skills, MCP), rebuilt from a leaked source snapshot, rebranded as szmelc-code and repaired with a generated stub layer. **Private/local use only: the snapshot is Anthropic proprietary source (UNLICENSED).** Since 2.3.0 it is not part of the package: only a full git checkout can run it. See [docs/SZMELC-FUSE.md](docs/SZMELC-FUSE.md) for the honest details.
 - **szmelc-router** (vendored, MIT) — one OpenAI- and Anthropic-compatible gateway in front of free-tier, keyless and local model sources. `szmelc-code --with-router` runs the CC engine through it, so Claude Code's native protocol can drive Ollama and friends. The Anthropic `/v1/messages` translation (streaming + tool use) lives upstream in [szmelc-router](https://github.com/Szmelc-INC/szmelc-router).
 - **The amalgam** — the best features of the top harnesses, folded in coherently: ZCode resource scopes (skills/commands/MCP/plugins from `~/.zcode` and `~/.agents`), GLM via Z.ai's Anthropic endpoint (`--preset glm`, ZCode-style), DeepSeek/Qwen/OpenRouter presets through the router, WrAPI free web AIs as a router source (`--preset wrapi`, models `wrapi/<driver>|auto|pool`, MCP tools + delegate skill via `wrapi harness add szmelc-code`), Agent-Skills-standard dirs. Matrix and details: [docs/AMALGAM.md](docs/AMALGAM.md).
 - **Secrets & live model catalog** — `/secrets` finds API keys/tokens in your environment (masked previews only: first/last chars, middle censored), classifies providers, and imports them into `~/.szmelc/secrets.env` (chmod 600); the dispatcher sources that store so imported keys attach to szmelc-router sources automatically. `/models` browses the gateway's LIVE `/v1/models` catalog with **Local** (Ollama, LM Studio, LAN) and **Remote** (API sources) tabs — only factually available models, plus manual model-id entry. With a gateway configured, `/model` lists just Default + gateway-reported models.
@@ -23,22 +23,21 @@ The command is `szmelc-code`. This is a personal project, developed and tested o
 
 ## Install
 
-szmelc-code runs from a source checkout. It needs git, plus **Node.js 22.19+** (pi engine) and **[Bun](https://bun.sh)** (CC engine). Go is optional, used to build the router on first run.
+szmelc-code runs from a source checkout. It needs git and **Node.js 22.19+**. Go is optional, used to build the router on first run. **[Bun](https://bun.sh)** is only needed for the optional CC engine (`--cc`).
 
 ```bash
 git clone https://github.com/Szmelc-INC/szmelc-code.git
 cd szmelc-code
 npm install --ignore-scripts          # pi engine deps
 npm run hydrate:model-data            # pi engine model catalog
-bun install --cwd cc-engine           # CC engine deps (also regenerates its stubs)
+bun install --cwd cc-engine           # OPTIONAL: CC engine deps (also regenerates its stubs)
 ln -s "$PWD/bin/szmelc-code" ~/.local/bin/szmelc-code   # or any other directory on your PATH
-szmelc-code --version                      # 2.2.1 (szmelc code)  <- CC engine
-szmelc-code --pi --version                 # pi engine version
+szmelc-code --version                      # 2.3.0 (szmelc code)  <- pi engine, the default
 ```
 
-- `bin/szmelc-code` is the dispatcher: `szmelc-code` runs the CC engine, `szmelc-code --pi` the pi engine, `szmelc-code router start|stop|status` manages the gateway daemon (port 8788 — 8787 belongs to WRAPI, and the health check asks `/v1/route` so the two are never confused), `szmelc-code --with-router` chains CC engine → router → your local/free models, `szmelc-code --preset glm|wrapi|deepseek|qwen|openrouter|ollama|auto` wires a model source, `szmelc-code models` lists the catalog, `szmelc mcp` manages the Agent Skills MCP registry (`~/.agents/mcp.json`), and `szmelc agent …` forwards to the Szmelc Core manager's toolkit verbs.
+- `bin/szmelc-code` is the dispatcher: `szmelc-code` runs the pi engine, `szmelc-code --cc` the optional CC engine (only in a full git checkout — packaged installs carry pi only), `szmelc-code router start|stop|status` manages the gateway daemon (port 8788 — 8787 belongs to WRAPI, and the health check asks `/v1/route` so the two are never confused), `szmelc-code --with-router` chains CC engine → router → your local/free models, `szmelc-code --preset glm|wrapi|deepseek|qwen|openrouter|ollama|auto` wires a model source (with the default pi engine the `wrapi`/`ollama`/`auto` presets map straight onto pi model ids: `--preset wrapi` = `--model wrapi/auto`, and `SZMELC_WRAPI_MODEL=pool` or any driver id picks another), `szmelc-code models` lists the WRAPI drivers and the router catalog, `szmelc mcp` manages the Agent Skills MCP registry (`~/.agents/mcp.json`), and `szmelc agent …` forwards to the Szmelc Core manager's toolkit verbs.
 - Neither engine has a build step; the launcher resolves symlinks, so the link above works from any directory.
-- The pi engine keeps pi's version numbering (currently 1.6.0); the CC engine is versioned 2.2.0.
+- The pi engine is the monorepo's version carrier (2.3.0); the optional CC engine keeps its own numbering (2.2.1).
 
 To update, pull and refresh in the checkout:
 
@@ -46,7 +45,7 @@ To update, pull and refresh in the checkout:
 git pull
 npm install --ignore-scripts
 npm run hydrate:model-data
-bun install --cwd cc-engine
+bun install --cwd cc-engine           # only if you use the optional CC engine
 ```
 
 `szmelc-code update` does not update szmelc-code itself; it refuses and prints the `git pull` command. `szmelc-code update --extensions` and `szmelc-code update --models` work as in pi.
@@ -83,14 +82,15 @@ szmelc-code update --force       # reinstall the active release
 
 **Arch Linux** — `PKGBUILD` at the repository root builds a source package
 (`szmelc-code`, versioned from the `v*` tags like the rest of the family): it
-prepares both engines (npm + model catalog, bun + stub regeneration), compiles
-the vendored szmelc-router, and installs `/usr/lib/szmelc-code` — **including
-`node_modules`** (root and cc-engine), so the engines run with every import
-resolved — with `/usr/bin/szmelc-code` and `/usr/bin/szmelc-router` symlinks,
-plus shell completions. Build and install from a checkout:
+prepares the pi engine (npm + model catalog), compiles the vendored
+szmelc-router, and installs `/usr/lib/szmelc-code` — **including
+`node_modules`**, so the engine runs with every import resolved — with
+`/usr/bin/szmelc-code` and `/usr/bin/szmelc-router` symlinks, plus shell
+completions. The optional CC engine is not shipped (pi is the default since
+2.3.0; no Bun dependency). Build and install from a checkout:
 
 ```bash
-makepkg -si            # deps: nodejs>=22.19, bun, go, npm, git
+makepkg -si            # deps: nodejs>=22.19, go, npm, git
 ```
 
 **Nix** — the flake exposes the hermetic parts:
@@ -101,15 +101,17 @@ nix build .#szmelc-router  # the Go gateway (vendored copy)
 nix run .#szmelc-router serve
 ```
 
-The CC engine runs from source with Bun (`bun install --cwd cc-engine`, then
-`szmelc-code`); a fully hermetic Nix package for it needs a Bun dependency lock
-(bun2nix) and is tracked as follow-up work — see the note in `flake.nix`.
+The optional CC engine runs from source with Bun (`bun install --cwd
+cc-engine`, then `szmelc-code --cc`); a hermetic Nix package for it would
+need a Bun dependency lock (bun2nix) and is not planned — see the note in
+`flake.nix`.
 
 **Any tree without dependencies heals itself**: on first run the dispatcher
 detects missing `node_modules` (a fresh git checkout, Szmelc Core's tree
-install, a bare rsync) and prepares them — `npm ci`, the model catalog,
-`bun install --cwd cc-engine` with stub regeneration. `SZMELC_CODE_SKIP_DEPS=1`
-opts out. [Szmelc Core](https://github.com/Szmelc-INC/szmelc-core) lists the
+install, a bare rsync) and prepares them — `npm ci`, the model catalog, and
+`bun install --cwd cc-engine` only when the CC engine is requested and the
+tree carries it. `SZMELC_CODE_SKIP_DEPS=1` opts out.
+[Szmelc Core](https://github.com/Szmelc-INC/szmelc-core) lists the
 app (`szmelc install szmelc-code`) and its manager reaches everything with
 `szmelc agent` / `szmelc mcp`.
 
@@ -122,25 +124,25 @@ runs both engines from a checkout the same way it does on Linux.
 
 ```bash
 cd your-project
-szmelc-code                            # CC engine: interactive session (Claude Code style)
+szmelc-code                            # pi engine: interactive session with the active profile
 szmelc-code -p "Summarize README.md"   # print mode: answer once and exit
-szmelc-code --pi                       # pi engine: interactive session with the active profile
-szmelc-code --pi -p "Summarize README.md"
-szmelc-code --pi -P cc                 # one run with the Claude Code compatible profile
+szmelc-code -P cc                      # one run with the Claude Code compatible profile
+szmelc-code --preset wrapi             # pi on WRAPI web AIs: model wrapi/auto (wrapi/<driver> or pool also work)
+szmelc-code --cc                       # OPTIONAL CC engine: Claude Code style (full git checkout only)
 szmelc-code --with-router              # CC engine through szmelc-router (local/free models)
 ```
 
-The CC engine talks to Anthropic-compatible endpoints: a real Anthropic account (`/login`), `ANTHROPIC_API_KEY`, or szmelc-router via `--with-router`. The router's Anthropic endpoint serves any configured source — `--model ollama/lfm3` runs a local model, no Anthropic account involved.
+The default pi engine starts with the active profile's model. `--preset wrapi` (or `--model wrapi/auto|pool|<driver>`) drives the free web AIs behind a local WRAPI daemon — `wrapi harness add szmelc-code` connects their tools as MCP. The optional CC engine talks to Anthropic-compatible endpoints: a real Anthropic account (`/login`), `ANTHROPIC_API_KEY`, or szmelc-router via `--with-router`. The router's Anthropic endpoint serves any configured source — `--model ollama/lfm3` runs a local model, no Anthropic account involved.
 
 In-session, `/secrets` manages API keys and `/models` switches models with Local/Remote tabs of the live gateway catalog.
 
 The pi engine's profile templates select `ollama/qwen3.8:27b` as the default model. If that model is not available, szmelc-code falls back to the first model it has credentials for. **That can be a paid cloud model** when an API key such as `OPENAI_API_KEY` or `GEMINI_API_KEY` is set in your environment. Pick your own model:
 
-- `szmelc-code --pi --list-models ollama` lists the model IDs the pi engine found.
+- `szmelc-code --list-models ollama` lists the model IDs the pi engine found.
 - `/model` switches models in a session. The selector can also save the choice as the profile's default.
-- Or set `defaultProvider` and `defaultModel` in the profile's `settings.json` (`szmelc-code --pi profile path` prints the directory).
+- Or set `defaultProvider` and `defaultModel` in the profile's `settings.json` (`szmelc-code profile path` prints the directory).
 
-Cloud providers work as in pi: run `/login`, or set the API key variables that `szmelc-code --pi --help` lists. Credentials are stored per profile.
+Cloud providers work as in pi: run `/login`, or set the API key variables that `szmelc-code --help` lists. Credentials are stored per profile.
 
 The pi engine's built-in tools are `read`, `bash`, `edit` and `write`. `grep`, `find` and `ls` are off by default; `--tools` changes the set.
 
