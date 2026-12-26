@@ -1,5 +1,5 @@
 // The model side of rolling compaction: one short request per span to the configured (small) model.
-// Local models are skipped while the GPU quiet gate is closed; the runner then writes an extractive line.
+// Local models are skipped while the GPU quiet gate is closed or not watched; the runner then writes an extractive line.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { contentText, normalizeContext } from "@earendil-works/pi-ai";
@@ -33,12 +33,20 @@ export function isLocalModel(model: Pick<Model<Api>, "provider" | "baseUrl">): b
 	return /\/\/(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(model.baseUrl ?? "");
 }
 
-/** False only when the gate's state file says the GPU is closed (a game runs, or do-not-disturb is on). */
-export function gpuGateOpen(stateFile = defaultGateFile()): boolean {
+/** A state file older than this means no watcher runs (same rule as `agentic gpu-gate`). */
+export const GATE_STALE_MS = 10_000;
+
+/**
+ * False when the gate's state file says the GPU is closed or is stale (no watcher): the gate never opens itself.
+ * Without a state file (no gate on this machine) local models are always allowed.
+ */
+export function gpuGateOpen(stateFile = defaultGateFile(), now = Date.now()): boolean {
 	if (!stateFile) return true;
 	try {
-		const state = JSON.parse(readFileSync(stateFile, "utf8")) as { open?: unknown };
-		return state.open !== false;
+		const state = JSON.parse(readFileSync(stateFile, "utf8")) as { open?: unknown; updated?: unknown };
+		if (state.open === false) return false;
+		const updated = typeof state.updated === "string" ? Date.parse(state.updated) : Number.NaN;
+		return !(Number.isFinite(updated) && Math.abs(now - updated) > GATE_STALE_MS);
 	} catch {
 		return true;
 	}
