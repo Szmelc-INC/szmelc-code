@@ -19,7 +19,7 @@ function loadedPaths(cwd = repo): string[] {
 }
 
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "szmelc-context-"));
+	root = mkdtempSync(join(tmpdir(), "szmelc-code-context-"));
 	agentDir = join(root, "profile");
 	repo = join(root, "repo");
 	mkdirSync(agentDir, { recursive: true });

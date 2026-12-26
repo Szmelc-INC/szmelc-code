@@ -4,11 +4,13 @@
 # pi-based engine (profiles, local-first models) and the vendored
 # szmelc-router gateway, wired together by bin/szmelc-code.
 #
-# This is a *git-checkout* package: it installs the source tree and runs the
-# engines from it (neither engine has a build step). The vendored
-# szmelc-router is the only compiled artifact.
-pkgname=szmelc-code-git
-pkgver=r0
+# This is a *source* package: it installs the tree WITH its dependencies and
+# runs the engines from it (neither engine has a build step; the dispatcher
+# also self-prepares dependencies on first run when a tree has none). The
+# vendored szmelc-router is the only compiled artifact. The version comes
+# from the v* release tags, like the rest of the Szmelc family.
+pkgname=szmelc-code
+pkgver=2.2.1
 pkgrel=1
 pkgdesc="szmelc code — fused terminal coding harness: CC engine + pi engine + szmelc-router gateway (OpenAI/Anthropic compatible)"
 arch=('x86_64' 'aarch64')
@@ -18,19 +20,16 @@ depends=('nodejs>=22.19' 'bun' 'curl')
 makedepends=('git' 'npm' 'go>=2:1.27')
 optdepends=('ollama: local models'
             'docker: zero-key router sidecar stack')
-provides=('szmelc-code')
-conflicts=('szmelc-code')
-source=("${pkgname}::git+${url}.git")
+provides=('szmelc-code' 'szmelc-code-git')
+conflicts=('szmelc-code' 'szmelc-code-git')
+source=("${pkgname}::git+${url}.git#branch=main")
 sha256sums=('SKIP')
 
 pkgver() {
   cd "${pkgname}"
-  local desc
-  if desc="$(git describe --long --tags --abbrev=7 2>/dev/null)"; then
-    printf "%s" "${desc}" | sed 's/^szmelc-code-v//;s/^v//;s/-\(rc\|beta\|alpha\)/\1/;s/\([^-]*-g\)/r\1/;s/-/./g'
-  else
-    printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
-  fi
+  # 2.2.1, or 2.2.1.r5.gabcdef1 when main is past the tag.
+  git describe --long --tags --abbrev=7 --match 'v[0-9]*' |
+    sed -E 's/^v//; s/-([0-9]+)-g([0-9a-f]+)$/.r\1.\2/; s/\.r0\.[0-9a-f]+$//; s/-//g'
 }
 
 prepare() {
@@ -81,17 +80,20 @@ check() {
 
 package() {
   cd "${pkgname}"
-  # Install the checkout (the engines run from source by design).
+  # Install the checkout (the engines run from source by design) — WITH its
+  # installed dependencies. The engines resolve every import (lodash-es,
+  # @ant/* stubs, workspace packages) from node_modules at runtime; without
+  # them the installed tree cannot even boot (Cannot find module …). The
+  # workspaces symlinks in root node_modules stay relative, so the copy
+  # keeps resolving inside /usr/lib/szmelc-code.
   local dest="${pkgdir}/usr/lib/szmelc-code"
   install -d "${dest}" "${pkgdir}/usr/bin" "${pkgdir}/usr/share/licenses/${pkgname}"
   cp -a --no-preserve=ownership \
-      bin cc-engine packages szmelc-router \
+      bin cc-engine packages szmelc-router node_modules \
       package.json package-lock.json tsconfig.json tsconfig.base.json \
       biome.json vitest.base.ts scripts flake.nix flake.lock nix \
       README.md SZMELC.md LICENSE docs AGENTS.md SECURITY.md CONTRIBUTING.md \
       "${dest}/"
-  # Drop heavyweight dev noise from the packaged tree.
-  find "${dest}/cc-engine" -name node_modules -prune -exec rm -rf {} + 2>/dev/null || true
 
   # Launcher + prebuilt router on PATH. bin/szmelc-code resolves symlinks, so
   # the dispatcher finds ROOT=/usr/lib/szmelc-code through the symlink.

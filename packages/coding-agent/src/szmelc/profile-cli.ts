@@ -1,4 +1,4 @@
-// `szmelc profile ...`: list, inspect, create, select and delete profiles without starting a session.
+// `szmelc-code profile ...`: list, inspect, create, select and delete profiles without starting a session.
 import { existsSync } from "node:fs";
 import chalk from "chalk";
 import {

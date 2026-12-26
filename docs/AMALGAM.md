@@ -1,6 +1,6 @@
 # AMALGAM — the best of the harnesses, in one szmelc-code
 
-szmelc-cc v2.2.0 ("amalgam") deliberately folds the best ideas of the top
+szmelc-cc v2.2.1 ("amalgam") deliberately folds the best ideas of the top
 agentic harnesses into one coherent stack. Every feature lands in the layer
 that already owns that concern — nothing is bolted on twice.
 

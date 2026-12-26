@@ -1,4 +1,4 @@
-// The settings szmelc adds to /settings: ones settings.json already accepts but upstream shows no UI for,
+// The settings szmelc-code adds to /settings: ones settings.json already accepts but upstream shows no UI for,
 // the local model servers, and the experimental features.
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { Container, Input, Spacer, Text } from "@earendil-works/pi-tui";

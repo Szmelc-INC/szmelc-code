@@ -47,7 +47,7 @@ export function planEvictions(entries: ProjectedSessionEntry[], contextWindow: n
 }
 
 /** The start of every stub, which marks a result as evicted. */
-export const EVICTED_PREFIX = "[szmelc: tool output evicted";
+export const EVICTED_PREFIX = "[szmelc-code: tool output evicted";
 
 // Eviction starts above this share of the window, below the compaction threshold so it delays compaction.
 const HIGH_WATER_SHARE = 0.6;

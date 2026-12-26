@@ -32,7 +32,7 @@ npm install --ignore-scripts          # pi engine deps
 npm run hydrate:model-data            # pi engine model catalog
 bun install --cwd cc-engine           # CC engine deps (also regenerates its stubs)
 ln -s "$PWD/bin/szmelc-code" ~/.local/bin/szmelc-code   # or any other directory on your PATH
-szmelc-code --version                      # 2.2.0 (szmelc code)  <- CC engine
+szmelc-code --version                      # 2.2.1 (szmelc code)  <- CC engine
 szmelc-code --pi --version                 # pi engine version
 ```
 
@@ -81,11 +81,13 @@ szmelc-code update --force       # reinstall the active release
 
 ## Packaging
 
-**Arch Linux** — `PKGBUILD` at the repository root builds a git-checkout package
-(`szmelc-code-git`): it prepares both engines (npm + model catalog, bun + stub
-regeneration), compiles the vendored szmelc-router, and installs
-`/usr/lib/szmelc-code` with `/usr/bin/szmelc-code` and `/usr/bin/szmelc-router`
-symlinks, plus shell completions. Build and install from a checkout:
+**Arch Linux** — `PKGBUILD` at the repository root builds a source package
+(`szmelc-code`, versioned from the `v*` tags like the rest of the family): it
+prepares both engines (npm + model catalog, bun + stub regeneration), compiles
+the vendored szmelc-router, and installs `/usr/lib/szmelc-code` — **including
+`node_modules`** (root and cc-engine), so the engines run with every import
+resolved — with `/usr/bin/szmelc-code` and `/usr/bin/szmelc-router` symlinks,
+plus shell completions. Build and install from a checkout:
 
 ```bash
 makepkg -si            # deps: nodejs>=22.19, bun, go, npm, git
@@ -102,6 +104,14 @@ nix run .#szmelc-router serve
 The CC engine runs from source with Bun (`bun install --cwd cc-engine`, then
 `szmelc-code`); a fully hermetic Nix package for it needs a Bun dependency lock
 (bun2nix) and is tracked as follow-up work — see the note in `flake.nix`.
+
+**Any tree without dependencies heals itself**: on first run the dispatcher
+detects missing `node_modules` (a fresh git checkout, Szmelc Core's tree
+install, a bare rsync) and prepares them — `npm ci`, the model catalog,
+`bun install --cwd cc-engine` with stub regeneration. `SZMELC_CODE_SKIP_DEPS=1`
+opts out. [Szmelc Core](https://github.com/Szmelc-INC/szmelc-core) lists the
+app (`szmelc install szmelc-code`) and its manager reaches everything with
+`szmelc agent` / `szmelc mcp`.
 
 **Windows** — the pi engine ships ready binaries: `build-binaries.yml` builds
 `pi-windows-x64.zip` / `pi-windows-arm64.zip` (with `pi.exe`) on every `v*` tag.

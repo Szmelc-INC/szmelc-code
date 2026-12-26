@@ -49,7 +49,7 @@ Anthropic-internal packages that are not part of it (its git history never
 contained them). Rather than patch hundreds of call sites, szmelc-code generates
 **black-hole stubs** for every missing module:
 
-- `cc-engine/scripts/generate-szmelc-code-stubs.mjs` scans all imports (`import`,
+- `cc-engine/scripts/generate-szmelc-stubs.mjs` scans all imports (`import`,
   `export *`, side-effect, dynamic), writes a stub file for each unresolvable
   path, and real `node_modules` stub packages for Anthropic-internal bare
   imports. It runs automatically on `bun install` (`postinstall`).

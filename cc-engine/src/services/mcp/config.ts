@@ -877,7 +877,7 @@ export function getProjectMcpConfigsFromCwd(): {
     ? addScopeToServers(config.mcpServers, 'project')
     : {}
 
-  // szmelc: ZCode workspace scopes (.zcode/config.json mcp.servers,
+  // szmelc-code: ZCode workspace scopes (.zcode/config.json mcp.servers,
   // .agents/mcp.json mcpServers) in the project root. ZCode reads .zcode
   // first, then falls back to .agents — mirror that order; explicit
   // .mcp.json stays authoritative (checked first above).
@@ -963,7 +963,7 @@ export function getMcpConfigsByScope(
           }
         }
 
-        // szmelc: ZCode workspace scopes at this directory level. Order
+        // szmelc-code: ZCode workspace scopes at this directory level. Order
         // mirrors ZCode (.zcode first, .agents fallback); .mcp.json stays
         // authoritative because closer-to-CWD zcode files still override
         // parent .mcp.json files.
@@ -981,7 +981,7 @@ export function getMcpConfigsByScope(
       }
     }
     case 'user': {
-      // szmelc: merge ~/.claude.json mcpServers with the ZCode user scopes
+      // szmelc-code: merge ~/.claude.json mcpServers with the ZCode user scopes
       // (~/.zcode/cli/config.json mcp.servers, then ~/.agents/mcp.json
       // mcpServers). claude.json keeps priority; missing zcode files are
       // treated as absent.

@@ -1,6 +1,6 @@
-// src/utils/szmelc/gatewayModels.ts
+// src/utils/szmelc-code/gatewayModels.ts
 //
-// szmelc gateway model discovery. When ANTHROPIC_BASE_URL points at a
+// szmelc-code gateway model discovery. When ANTHROPIC_BASE_URL points at a
 // non-first-party gateway (szmelc-router, an OpenAI-compatible proxy, a
 // local Ollama/LM Studio server), GET <base>/v1/models tells us which
 // models the gateway can ACTUALLY serve. Results are cached in the global
@@ -76,14 +76,14 @@ export function optionsFromCatalog(catalog: GatewayCatalog): ModelOption[] {
 export async function fetchGatewayCatalog(): Promise<GatewayCatalog | null> {
   const base = gatewayBaseUrl()
   if (!base) {
-    logForDebugging('[szmelc gateway] no non-first-party ANTHROPIC_BASE_URL')
+    logForDebugging('[szmelc-code gateway] no non-first-party ANTHROPIC_BASE_URL')
     return null
   }
   let host = ''
   try {
     host = new URL(base).host
   } catch {
-    logForDebugging(`[szmelc gateway] unparseable base url ${base}`)
+    logForDebugging(`[szmelc-code gateway] unparseable base url ${base}`)
     return null
   }
   const catalog: GatewayCatalog = {
@@ -109,14 +109,14 @@ export async function fetchGatewayCatalog(): Promise<GatewayCatalog | null> {
       }
     }
     logForDebugging(
-      `[szmelc gateway] ${catalog.models.length} models from ${base}`,
+      `[szmelc-code gateway] ${catalog.models.length} models from ${base}`,
     )
   } catch (error) {
     catalog.error =
       axios.isAxiosError(error)
         ? (error.response?.status ?? error.code ?? 'error')
         : 'error'
-    logForDebugging(`[szmelc gateway] fetch failed: ${catalog.error}`)
+    logForDebugging(`[szmelc-code gateway] fetch failed: ${catalog.error}`)
   }
   return catalog
 }

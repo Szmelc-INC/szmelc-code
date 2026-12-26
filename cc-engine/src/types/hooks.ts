@@ -51,7 +51,7 @@ export const syncHookResponseSchema = lazySchema(() =>
   z.object({
     continue: z
       .boolean()
-      .describe('Whether szmelc should continue after hook (default: true)')
+      .describe('Whether szmelc-code should continue after hook (default: true)')
       .optional(),
     suppressOutput: z
       .boolean()
