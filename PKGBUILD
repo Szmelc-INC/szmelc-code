@@ -2,25 +2,24 @@
 #
 # szmelc code — the fused harness: CC engine (Claude-Code-derived, rebranded),
 # pi-based engine (profiles, local-first models) and the vendored
-# szmelc-router gateway, wired together by bin/szmelc.
+# szmelc-router gateway, wired together by bin/szmelc-code.
 #
 # This is a *git-checkout* package: it installs the source tree and runs the
 # engines from it (neither engine has a build step). The vendored
-# szmelc-router is the only compiled artifact. Note: the source repository is
-# private; the URL below works for collaborators with GitHub credentials.
+# szmelc-router is the only compiled artifact.
 pkgname=szmelc-code-git
 pkgver=r0
 pkgrel=1
 pkgdesc="szmelc code — fused terminal coding harness: CC engine + pi engine + szmelc-router gateway (OpenAI/Anthropic compatible)"
 arch=('x86_64' 'aarch64')
-url="https://github.com/sernik77/szmelc-code"
+url="https://github.com/Szmelc-INC/szmelc-code"
 license=('MIT')
 depends=('nodejs>=22.19' 'bun' 'curl')
 makedepends=('git' 'npm' 'go>=2:1.27')
 optdepends=('ollama: local models'
             'docker: zero-key router sidecar stack')
-provides=('szmelc')
-conflicts=('szmelc')
+provides=('szmelc-code')
+conflicts=('szmelc-code')
 source=("${pkgname}::git+${url}.git")
 sha256sums=('SKIP')
 
@@ -28,7 +27,7 @@ pkgver() {
   cd "${pkgname}"
   local desc
   if desc="$(git describe --long --tags --abbrev=7 2>/dev/null)"; then
-    printf "%s" "${desc}" | sed 's/^v//;s/-\(rc\|beta\|alpha\)/\1/;s/\([^-]*-g\)/r\1/;s/-/./g'
+    printf "%s" "${desc}" | sed 's/^szmelc-code-v//;s/^v//;s/-\(rc\|beta\|alpha\)/\1/;s/\([^-]*-g\)/r\1/;s/-/./g'
   else
     printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
   fi
@@ -67,14 +66,14 @@ build() {
 check() {
   cd "${pkgname}"
   export PATH="$(dirname "$(command -v bun)"):$PATH"
-  bash -n bin/szmelc
-  # CC engine boots and reports the szmelc identity (absolute preloads:
+  bash -n bin/szmelc-code
+  # CC engine boots and reports the szmelc-code identity (absolute preloads:
   # bun resolves relative ones against the entry file's package root).
   bun --preload "$PWD/cc-engine/scripts/bun-plugin-shims.ts" \
       --preload "$PWD/cc-engine/src/shims/macro.ts" \
       cc-engine/src/entrypoints/cli.tsx --version
   # pi engine answers with its own version.
-  ./bin/szmelc --pi --version >/dev/null
+  ./bin/szmelc-code --pi --version >/dev/null
   # Router: fast subset of the Go test suite (full suite lives upstream).
   export GOPATH="${srcdir}/gopath"
   (cd szmelc-router && go test ./internal/config/ ./internal/server/ -run 'TestMessages|TestConfig')
@@ -94,9 +93,9 @@ package() {
   # Drop heavyweight dev noise from the packaged tree.
   find "${dest}/cc-engine" -name node_modules -prune -exec rm -rf {} + 2>/dev/null || true
 
-  # Launcher + prebuilt router on PATH. bin/szmelc resolves symlinks, so the
-  # dispatcher finds ROOT=/usr/lib/szmelc-code through the symlink.
-  ln -s /usr/lib/szmelc-code/bin/szmelc "${pkgdir}/usr/bin/szmelc"
+  # Launcher + prebuilt router on PATH. bin/szmelc-code resolves symlinks, so
+  # the dispatcher finds ROOT=/usr/lib/szmelc-code through the symlink.
+  ln -s /usr/lib/szmelc-code/bin/szmelc-code "${pkgdir}/usr/bin/szmelc-code"
   ln -s /usr/lib/szmelc-code/bin/szmelc-router "${pkgdir}/usr/bin/szmelc-router"
 
   install -Dm644 completions/szmelc.bash "${pkgdir}/usr/share/bash-completion/completions/szmelc-router"

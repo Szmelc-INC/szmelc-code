@@ -4,11 +4,11 @@
 	"description": "Coding agent CLI with read, bash, edit, write tools and session management",
 	"type": "module",
 	"piConfig": {
-		"name": "szmelc",
+		"name": "szmelc-code",
 		"configDir": ".szmelc"
 	},
 	"bin": {
-		"szmelc": "dist/bundle/cli.js"
+		"szmelc-code": "dist/bundle/cli.js"
 	},
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",

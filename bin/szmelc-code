@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# szmelc — unified dispatcher for the fused szmelc code monorepo.
+# szmelc-code — unified dispatcher for the fused szmelc-code code monorepo.
 #
-#   szmelc [args...]            CC engine (default; Claude-Code-derived)
-#   szmelc --pi [args...]       pi-based engine (profiles, local-first models)
-#   szmelc --with-router ...    run the CC engine through szmelc-router
-#   szmelc --preset glm|wrapi|deepseek|qwen|openrouter|ollama|auto
+#   szmelc-code [args...]            CC engine (default; Claude-Code-derived)
+#   szmelc-code --pi [args...]       pi-based engine (profiles, local-first models)
+#   szmelc-code --with-router ...    run the CC engine through szmelc-router
+#   szmelc-code --preset glm|wrapi|deepseek|qwen|openrouter|ollama|auto
 #                               wire the CC engine to a model source (AMALGAM)
-#   szmelc models               list router models + presets
-#   szmelc router <cmd>         manage the szmelc-router daemon
-#   szmelc mcp <cmd>            Agent Skills MCP registry: list | add | remove
+#   szmelc-code models               list router models + presets
+#   szmelc-code router <cmd>         manage the szmelc-router daemon
+#   szmelc-code mcp <cmd>            Agent Skills MCP registry: list | add | remove
 #   szmelc agent <verb> […]     forward to the Szmelc Core manager (toolkit verbs)
 #
 # Put it on PATH with a symlink:
-#   ln -s "$(pwd)/bin/szmelc" ~/.local/bin/szmelc
+#   ln -s "$(pwd)/bin/szmelc-code" ~/.local/bin/szmelc-code
 set -euo pipefail
 
 # Resolve symlinks so ROOT is the checkout, not the directory holding the link.
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
-# The path the user typed (often a symlink on PATH); `szmelc update` repoints it at the release launcher.
+# The path the user typed (often a symlink on PATH); `szmelc-code update` repoints it at the release launcher.
 export SZMELC_LAUNCHER="${SZMELC_LAUNCHER:-${BASH_SOURCE[0]}}"
 
 CC_ENGINE="$ROOT/cc-engine"
@@ -28,19 +28,19 @@ ROUTER_SRC="$ROOT/szmelc-router"
 if [ -z "${SZMELC_ROUTER_BIN:-}" ] && [ -x "$ROOT/bin/szmelc-router" ]; then
   ROUTER_BIN="$ROOT/bin/szmelc-router"
 else
-  ROUTER_BIN="${SZMELC_ROUTER_BIN:-$HOME/.cache/szmelc/bin/szmelc-router}"
+  ROUTER_BIN="${SZMELC_ROUTER_BIN:-$HOME/.cache/szmelc-code/bin/szmelc-router}"
 fi
 # 8788, not WRAPI's 8787: both are localhost daemons, and the router must
 # neither fight WRAPI for the port nor mistake WRAPI's /health for its own.
 ROUTER_URL="${SZMELC_ROUTER_URL:-http://127.0.0.1:8788}"
 WRAPI_URL="${WRAPI_BASE_URL:-http://127.0.0.1:8787}"
 WRAPI_URL="${WRAPI_URL%/v1}"
-ROUTER_PID="$HOME/.cache/szmelc/router.pid"
-ROUTER_LOG="$HOME/.cache/szmelc/router.log"
+ROUTER_PID="$HOME/.cache/szmelc-code/router.pid"
+ROUTER_LOG="$HOME/.cache/szmelc-code/router.log"
 
-# Source the user's szmelc secret store (/secrets writes it): every key
+# Source the user's szmelc-code secret store (/secrets writes it): every key
 # below becomes live for the engines and for szmelc-router's key_env lookups.
-SECRETS_STORE="$HOME/.szmelc/secrets.env"
+SECRETS_STORE="$HOME/.szmelc-code/secrets.env"
 if [ -f "$SECRETS_STORE" ]; then
   set -a
   # shellcheck disable=SC1090
@@ -48,8 +48,8 @@ if [ -f "$SECRETS_STORE" ]; then
   set +a
 fi
 
-note() { printf 'szmelc: %s\n' "$*" >&2; }
-die()  { printf 'szmelc: %s\n' "$*" >&2; exit 1; }
+note() { printf 'szmelc-code: %s\n' "$*" >&2; }
+die()  { printf 'szmelc-code: %s\n' "$*" >&2; exit 1; }
 
 ensure_dir() { mkdir -p "$1"; }
 
@@ -118,20 +118,20 @@ router_cmd() {
     stop)   router_stop ;;
     status) if router_running; then note "router running (pid $(cat "$ROUTER_PID")) at $ROUTER_URL"; elif router_health; then note "router healthy at $ROUTER_URL (foreign process)"; else note "router not running"; fi ;;
     url)    echo "$ROUTER_URL" ;;
-    config) ensure_dir "$HOME/.config/szmelc"; if [ ! -f "$HOME/.config/szmelc/config.yaml" ]; then [ -x "$ROUTER_BIN" ] || build_router; "$ROUTER_BIN" config init; fi ;;
+    config) ensure_dir "$HOME/.config/szmelc-code"; if [ ! -f "$HOME/.config/szmelc-code/config.yaml" ]; then [ -x "$ROUTER_BIN" ] || build_router; "$ROUTER_BIN" config init; fi ;;
     logs)   if [ -f "$ROUTER_LOG" ]; then tail -n "${2:-50}" "$ROUTER_LOG"; else note "no log yet"; fi ;;
-    *)      die "usage: szmelc router start|stop|status|url|config|logs" ;;
+    *)      die "usage: szmelc-code router start|stop|status|url|config|logs" ;;
   esac
 }
 
 # ── Agent Skills MCP registry (~/.agents/mcp.json) ────────────────────────────
 # The file the CC engine reads at startup, the same one `wrapi harness add
-# szmelc` writes through the manager's `szmelc mcp` (Szmelc Core).
+# szmelc-code` writes through the manager's `szmelc-code mcp` (Szmelc Core).
 
 MCP_FILE="$HOME/.agents/mcp.json"
 
 mcp_list() {
-  [ -f "$MCP_FILE" ] || { note "no MCP servers registered yet ($MCP_FILE)"; note "add one: szmelc mcp add NAME -- CMD ARGS…   wrapi: wrapi harness add szmelc"; return 0; }
+  [ -f "$MCP_FILE" ] || { note "no MCP servers registered yet ($MCP_FILE)"; note "add one: szmelc-code mcp add NAME -- CMD ARGS…   wrapi: wrapi harness add szmelc-code"; return 0; }
   node -e '
     const fs = require("fs");
     let d = {};
@@ -142,40 +142,40 @@ mcp_list() {
       const a = Array.isArray(s[k].args) ? " " + s[k].args.join(" ") : "";
       console.log("  " + k + "  " + c + a);
     }
-    if (!Object.keys(s).length) console.log("szmelc: no MCP servers registered yet");
+    if (!Object.keys(s).length) console.log("szmelc-code: no MCP servers registered yet");
   ' "$MCP_FILE"
 }
 
 mcp_add() { # NAME -- CMD ARGS…
-  [ $# -ge 2 ] || die "usage: szmelc mcp add NAME -- CMD ARGS…"
+  [ $# -ge 2 ] || die "usage: szmelc-code mcp add NAME -- CMD ARGS…"
   local name="$1"; shift
   [ "${1:-}" = "--" ] && shift
-  [ $# -ge 1 ] || die "usage: szmelc mcp add NAME -- CMD ARGS…"
+  [ $# -ge 1 ] || die "usage: szmelc-code mcp add NAME -- CMD ARGS…"
   node -e '
     const fs = require("fs"), path = require("path");
     const [file, name, cmd, ...args] = process.argv.slice(1);
     let d = {};
     try { d = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; }
     d.mcpServers ??= {};
-    if (d.mcpServers[name]) { console.error("szmelc: \"" + name + "\" is already registered — szmelc mcp remove " + name + " first"); process.exit(1); }
+    if (d.mcpServers[name]) { console.error("szmelc-code: \"" + name + "\" is already registered — szmelc-code mcp remove " + name + " first"); process.exit(1); }
     d.mcpServers[name] = args.length ? { command: cmd, args } : { command: cmd };
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
-    console.log("szmelc: " + name + " registered (" + file + ")");
+    console.log("szmelc-code: " + name + " registered (" + file + ")");
   ' "$MCP_FILE" "$name" "$@"
 }
 
 mcp_remove() {
-  [ $# -eq 1 ] || die "usage: szmelc mcp remove NAME"
+  [ $# -eq 1 ] || die "usage: szmelc-code mcp remove NAME"
   node -e '
     const fs = require("fs");
     const [file, name] = process.argv.slice(1);
     let d = {};
     try { d = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; }
-    if (!d.mcpServers || !d.mcpServers[name]) { console.error("szmelc: \"" + name + "\" is not registered"); process.exit(1); }
+    if (!d.mcpServers || !d.mcpServers[name]) { console.error("szmelc-code: \"" + name + "\" is not registered"); process.exit(1); }
     delete d.mcpServers[name];
     fs.writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
-    console.log("szmelc: " + name + " removed");
+    console.log("szmelc-code: " + name + " removed");
   ' "$MCP_FILE" "$1"
 }
 
@@ -184,7 +184,7 @@ mcp_cmd() {
     list)   mcp_list ;;
     add)    shift; mcp_add "$@" ;;
     remove) shift; mcp_remove "$@" ;;
-    *)      die "usage: szmelc mcp [list|add|remove] …" ;;
+    *)      die "usage: szmelc-code mcp [list|add|remove] …" ;;
   esac
 }
 
@@ -193,6 +193,7 @@ mcp_cmd() {
 manager_bin() {
   local self other
   self="$(readlink -f "${BASH_SOURCE[0]}")" || return 1
+  # The manager is Szmelc Core, installed as `szmelc` — never this program.
   if other="$(command -v szmelc)" && [ "$(readlink -f "$other")" != "$self" ]; then
     printf '%s' "$other"; return 0
   fi
@@ -214,7 +215,7 @@ agent_cmd() {
 
 run_cc_engine() {
   command -v bun >/dev/null 2>&1 || [ -x "$HOME/.bun/bin/bun" ] && export PATH="$HOME/.bun/bin:$PATH"
-  command -v bun >/dev/null 2>&1 || die "bun is required for the CC engine (curl -fsSL https://bun.sh/install | bash)  — or run the pi engine: szmelc --pi"
+  command -v bun >/dev/null 2>&1 || die "bun is required for the CC engine (curl -fsSL https://bun.sh/install | bash)  — or run the pi engine: szmelc-code --pi"
   if [ "${WITH_ROUTER:-0}" = "1" ]; then
     router_start
     export ANTHROPIC_BASE_URL="$ROUTER_URL"
@@ -280,7 +281,7 @@ preset_ollama() {
 }
 
 preset_wrapi() {
-  wrapi_health || die "wrapi is not answering at $WRAPI_URL — start it with: wrapi daemon start (then wrapi harness add szmelc connects its tools)"
+  wrapi_health || die "wrapi is not answering at $WRAPI_URL — start it with: wrapi daemon start (then wrapi harness add szmelc-code connects its tools)"
   preset_via_router "wrapi/${SZMELC_WRAPI_MODEL:-auto}"
 }
 
@@ -299,10 +300,10 @@ models_cmd() {
     echo "szmelc-router models ($ROUTER_URL):"
     curl -fsS --max-time 10 "$ROUTER_URL/v1/models" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);(j.data||[]).forEach(m=>console.log("  "+m.id))}catch{console.log("  (parse error)")}})'
   else
-    echo "router not running — start it with: szmelc router start"
+    echo "router not running — start it with: szmelc-code router start"
   fi
   echo
-  echo "presets: glm wrapi deepseek qwen openrouter ollama auto   (szmelc --preset <name>)"
+  echo "presets: glm wrapi deepseek qwen openrouter ollama auto   (szmelc-code --preset <name>)"
 }
 
 

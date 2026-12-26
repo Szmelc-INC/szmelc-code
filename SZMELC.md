@@ -1,9 +1,9 @@
 # szmelc code
 
-Osobisty harness AI do pracy z kodem. `bin/szmelc` jest dispatcherem dwóch silników i routera:
+Osobisty harness AI do pracy z kodem. `bin/szmelc-code` jest dispatcherem dwóch silników i routera:
 
-- **Silnik CC** (domyślny) — pełne doświadczenie Claude Code (UI React/Ink, narzędzia, skille, MCP), przebrandowane na szmelc i naprawione warstwą stubów. **Tylko do użytku prywatnego/lokalnego: snapshot to własność Anthropic (UNLICENSED).** Szczera dokumentacja fuzji: [docs/SZMELC-FUSE.md](docs/SZMELC-FUSE.md).
-- **Silnik pi** (`szmelc --pi`) — fork [pi](https://github.com/earendil-works/pi) (licencja MIT, zachowana w `LICENSE`). Konfiguracja: `~/.szmelc/`.
+- **Silnik CC** (domyślny) — pełne doświadczenie Claude Code (UI React/Ink, narzędzia, skille, MCP), przebrandowane na szmelc-code i naprawione warstwą stubów. **Tylko do użytku prywatnego/lokalnego: snapshot to własność Anthropic (UNLICENSED).** Szczera dokumentacja fuzji: [docs/SZMELC-FUSE.md](docs/SZMELC-FUSE.md).
+- **Silnik pi** (`szmelc-code --pi`) — fork [pi](https://github.com/earendil-works/pi) (licencja MIT, zachowana w `LICENSE`). Konfiguracja: `~/.szmelc/`.
 
 Najważniejsze różnice silnika pi względem pi:
 
@@ -13,9 +13,9 @@ Najważniejsze różnice silnika pi względem pi:
 - **Inne harnessy jako profile.** Gotowe są `codex`, `gemini`, `qwen`, `opencode` i `pi`. Każdy czyta pliki „swojego” narzędzia, ale ma własne ustawienia i sesje.
 - **Sub-agenci.** Narzędzie `subagent` deleguje zadanie do drugiego szmelca, innego profilu albo zewnętrznego CLI (codex, gemini, opencode…).
 
-- **szmelc-router** (vendored, MIT) — bramka zgodna z OpenAI i Anthropic przed darmowymi, klucz-less i lokalnymi źródłami modeli. `szmelc --with-router` łączy silnik CC z routerem, więc natywny protokół Claude Code napędza Ollamę i resztę. Tłumaczenie `/v1/messages` (streaming + tool use) żyje upstream w [szmelc-router](https://github.com/Szmelc-INC/szmelc-router).
+- **szmelc-router** (vendored, MIT) — bramka zgodna z OpenAI i Anthropic przed darmowymi, klucz-less i lokalnymi źródłami modeli. `szmelc-code --with-router` łączy silnik CC z routerem, więc natywny protokół Claude Code napędza Ollamę i resztę. Tłumaczenie `/v1/messages` (streaming + tool use) żyje upstream w [szmelc-router](https://github.com/Szmelc-INC/szmelc-router).
 
-- **WRAPI jako darmowe modele z webu.** `szmelc --preset wrapi` puszcza silnik CC przez router na `wrapi/auto` (albo konkretny driver, albo `pool`; env `SZMELC_WRAPI_MODEL`). Router słucha na **8788** — 8787 należy do WrAPI, więc nigdy nie pomyli jednego z drugim. `wrapi harness add szmelc` rejestruje narzędzia `wrapi_*` (ask/say/chain/batch/agent) w `~/.agents/mcp.json` i wgrywa skille `wrapi-delegate` i `wrapi-chains`, więc sesja na web-AI czata jak wrapi chat, a całą resztę (fn/chain/agent/digest/ask) deleguje tymi narzędziami. Rejestrem zarządza `szmelc mcp`, a całe zestawienie widać przez `szmelc agent` (Szmelc Core).
+- **WRAPI jako darmowe modele z webu.** `szmelc-code --preset wrapi` puszcza silnik CC przez router na `wrapi/auto` (albo konkretny driver, albo `pool`; env `SZMELC_WRAPI_MODEL`). Router słucha na **8788** — 8787 należy do WrAPI, więc nigdy nie pomyli jednego z drugim. `wrapi harness add szmelc-code` rejestruje narzędzia `wrapi_*` (ask/say/chain/batch/agent) w `~/.agents/mcp.json` i wgrywa skille `wrapi-delegate` i `wrapi-chains`, więc sesja na web-AI czata jak wrapi chat, a całą resztę (fn/chain/agent/digest/ask) deleguje tymi narzędziami. Rejestrem zarządza `szmelc mcp`, a całe zestawienie widać przez `szmelc agent` (Szmelc Core).
 
 Kod Claude Code nie był używany w silniku pi. Zgodność z CC opiera się wyłącznie na publicznej dokumentacji i formatach plików. Silnik CC natomiast **zawiera** wyciekły kod Anthropic — patrz ostrzeżenie licencyjne w `docs/SZMELC-FUSE.md`.
 
@@ -27,35 +27,35 @@ cd szmelc-code
 npm install --ignore-scripts          # silnik pi
 npm run hydrate:model-data
 bun install --cwd cc-engine           # silnik CC (regeneruje też stuby)
-ln -s "$PWD/bin/szmelc" ~/.local/bin/szmelc
-szmelc --version                      # 2.0.0 (szmelc code)
-szmelc --pi --version
+ln -s "$PWD/bin/szmelc-code" ~/.local/bin/szmelc-code
+szmelc-code --version                      # 2.2.0 (szmelc code)
+szmelc-code --pi --version
 ```
 
-`bin/szmelc` uruchamia oba silniki bezpośrednio ze źródeł (Node ≥ 22.19 dla pi, Bun dla CC) i nie wymaga budowania. `szmelc router start|stop|status` zarządza routerem, a `--with-router` łączy silnik CC z routerem. Działa też przez dowiązanie symboliczne.
+`bin/szmelc-code` uruchamia oba silniki bezpośrednio ze źródeł (Node ≥ 22.19 dla pi, Bun dla CC) i nie wymaga budowania. `szmelc-code router start|stop|status` zarządza routerem, a `--with-router` łączy silnik CC z routerem. Działa też przez dowiązanie symboliczne.
 
 ### Aktualizacja i zmiana wersji
 
-Wydania szmelca to tagi `szmelc-vX.Y.Z` (zwykłe `vX.Y.Z` należą do upstreamowego pi).
+Wydania szmelca to tagi `szmelc-code-vX.Y.Z` (zwykłe `vX.Y.Z` należą do upstreamowego pi).
 
 ```bash
-szmelc update               # najnowsze wydanie
-szmelc update --to 1.5.0    # konkretna wersja, nowsza albo starsza (downgrade)
-szmelc update --force       # ponowna instalacja aktywnej wersji
+szmelc-code update               # najnowsze wydanie
+szmelc-code update --to 1.5.0    # konkretna wersja, nowsza albo starsza (downgrade)
+szmelc-code update --force       # ponowna instalacja aktywnej wersji
 ```
 
-`update` pobiera tagi `szmelc-v*` z `origin` (offline używa lokalnych), tworzy worktree w `~/.szmelc/install/releases/<wersja>/`, uruchamia tam `npm ci --ignore-scripts` i `npm run hydrate:model-data` i sprawdza `bin/szmelc --version`. Aktywną wersję wskazuje `~/.szmelc/install/current-version`, a uruchamia ją `~/.szmelc/install/bin/szmelc`. Pierwsza aktualizacja przepina na ten launcher dowiązanie, przez które uruchomiono szmelca (np. `~/.local/bin/szmelc`), i wypisuje, jak przywrócić poprzednie. Zainstalowane wersje zostają, a `update` zawsze działa przez najnowszą z nich, więc ze starszej wersji też da się wrócić wyżej.
+`update` pobiera tagi `szmelc-code-v*` z `origin` (offline używa lokalnych), tworzy worktree w `~/.szmelc/install/releases/<wersja>/`, uruchamia tam `npm ci --ignore-scripts` i `npm run hydrate:model-data` i sprawdza `bin/szmelc-code --version`. Aktywną wersję wskazuje `~/.szmelc/install/current-version`, a uruchamia ją `~/.szmelc/install/bin/szmelc-code`. Pierwsza aktualizacja przepina na ten launcher dowiązanie, przez które uruchomiono szmelca (np. `~/.local/bin/szmelc-code`), i wypisuje, jak przywrócić poprzednie. Zainstalowane wersje zostają, a `update` zawsze działa przez najnowszą z nich, więc ze starszej wersji też da się wrócić wyżej.
 
 ## Profile
 
 ```bash
-szmelc profile                     # lista profili i szablonów
-szmelc profile show cc             # katalog, pliki kontekstu, compat
-szmelc profile use cc              # profil domyślny dla nowych procesów
-szmelc -P codex                    # jednorazowo inny profil (= --profile codex)
-szmelc profile new praca --from cc # kopia profilu (bez sesji) albo z szablonu
-szmelc profile rm praca --yes      # usuwa profil razem z sesjami
-szmelc profile path                # katalog aktywnego profilu
+szmelc-code profile                     # lista profili i szablonów
+szmelc-code profile show cc             # katalog, pliki kontekstu, compat
+szmelc-code profile use cc              # profil domyślny dla nowych procesów
+szmelc-code -P codex                    # jednorazowo inny profil (= --profile codex)
+szmelc-code profile new praca --from cc # kopia profilu (bez sesji) albo z szablonu
+szmelc-code profile rm praca --yes      # usuwa profil razem z sesjami
+szmelc-code profile path                # katalog aktywnego profilu
 ```
 
 W sesji `/profile` otwiera listę profili. `/profile cc` przełącza na wskazany profil, a `/profile use cc` dodatkowo zapisuje go jako domyślny. Przełączenie kończy bieżący proces i uruchamia nowy z `--profile cc` w tym samym terminalu i katalogu. Każdy profil ma własne sesje, więc zaczynasz nową rozmowę. Podpowiedź „To resume this session” zawiera `--profile`.
@@ -64,18 +64,18 @@ W sesji `/profile` otwiera listę profili. `/profile cc` przełącza na wskazany
 
 1. `SZMELC_CODING_AGENT_DIR`: konkretny katalog; profile są wtedy pomijane.
 2. `--profile` / `-P` albo `SZMELC_PROFILE`.
-3. Profil zapisany przez `szmelc profile use` (plik `~/.szmelc/active-profile`).
+3. Profil zapisany przez `szmelc-code profile use` (plik `~/.szmelc/active-profile`).
 4. `default`.
 
 **Szablony** (`packages/coding-agent/profiles/`): `default`, `cc`, `codex`, `gemini`, `qwen`, `opencode`, `pi`. Brakujący profil o nazwie szablonu tworzy się przy pierwszym użyciu. `SZMELC_CONFIG_HOME` zmienia `~/.szmelc`, co przydaje się w testach.
 
-**Wspólne dla wszystkich profili** zostają tylko projektowe `.szmelc/` (ustawienia projektu) oraz standardowe `~/.agents/skills` i `.agents/skills`.
+**Wspólne dla wszystkich profili** zostają tylko projektowe `.szmelc-code/` (ustawienia projektu) oraz standardowe `~/.agents/skills` i `.agents/skills`.
 
 ### `profile.json`
 
 | Pole | Znaczenie |
 |---|---|
-| `description` | Opis widoczny w `szmelc profile` i `/profile`. |
+| `description` | Opis widoczny w `szmelc-code profile` i `/profile`. |
 | `contextFiles` | Nazwy plików kontekstu sprawdzane w każdym katalogu (np. `["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"]`). Domyślnie jak w pi: `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.md`. |
 | `contextFileMode` | `first`: pierwszy istniejący plik w katalogu (domyślnie). `all`: wszystkie. |
 | `globalContextDirs` | Dodatkowe katalogi z globalnym kontekstem, np. `["~/.claude"]`. |
@@ -97,12 +97,12 @@ Wbudowane rozszerzenie `local-models` rejestruje trzech providerów:
 | `lmstudio` | `127.0.0.1:1234` | `LMSTUDIO_BASE_URL` |
 | `vllm` | `127.0.0.1:8000` | `VLLM_BASE_URL` |
 
-Katalogi modeli są czytane przy starcie (najwyżej 1 s, pod adresami ze zmiennych środowiskowych, także z `--offline`). Dzięki temu `szmelc --model ollama/qwen3.8:27b` działa od pierwszego uruchomienia, także z `--offline`. Lista: `szmelc --list-models ollama`.
+Katalogi modeli są czytane przy starcie (najwyżej 1 s, pod adresami ze zmiennych środowiskowych, także z `--offline`). Dzięki temu `szmelc-code --model ollama/qwen3.8:27b` działa od pierwszego uruchomienia, także z `--offline`. Lista: `szmelc-code --list-models ollama`.
 
 Jak Ollama trafia do szmelca:
 
 - **Capabilities.** Pola z `/api/tags` decydują o myśleniu (`reasoning_effort`, `none` je wyłącza), obrazkach i narzędziach. Modele embedding i „decision” są pomijane.
-- **Kontekst.** szmelc bierze kontekst, z którym model jest faktycznie załadowany (`/api/ps`). Jeśli model nie jest załadowany, używa ostatnio widzianej wartości albo `min(treningowy, OLLAMA_CONTEXT_LENGTH albo localModels.ollamaContextLength albo 32768)`. Powód: Ollama po cichu obcina najstarsze tokeny ponad załadowany kontekst. Wartość jest odświeżana po każdym przebiegu. Poniżej 16k szmelc ostrzega; wtedy ustaw serwerowi np. `OLLAMA_CONTEXT_LENGTH=65536`.
+- **Kontekst.** szmelc-code bierze kontekst, z którym model jest faktycznie załadowany (`/api/ps`). Jeśli model nie jest załadowany, używa ostatnio widzianej wartości albo `min(treningowy, OLLAMA_CONTEXT_LENGTH albo localModels.ollamaContextLength albo 32768)`. Powód: Ollama po cichu obcina najstarsze tokeny ponad załadowany kontekst. Wartość jest odświeżana po każdym przebiegu. Poniżej 16k szmelc-code ostrzega; wtedy ustaw serwerowi np. `OLLAMA_CONTEXT_LENGTH=65536`.
 - **Modele bez tool-callingu** (np. Bielik, dolphin-mixtral). Schematy narzędzi trafiają do promptu, a bloki `<tool_call>{"name": ..., "arguments": {...}}</tool_call>` z odpowiedzi stają się wywołaniami narzędzi. Działa to, ale jakość zależy od modelu.
 
 Ustawienia lokalnych serwerów są w `/settings`, zakładka **Local models** (klucz `localModels` w `settings.json`):
@@ -118,31 +118,31 @@ Ustawienia lokalnych serwerów są w `/settings`, zakładka **Local models** (kl
 
 Pozycja „Refresh model list” czyta katalogi serwerów od nowa.
 
-**Budżety kompakcji a małe okno.** Domyślne `reserveTokens` (16384) i `keepRecentTokens` (20000) są liczone pod okna 200k. Na 32k zostawały po kompakcji większe niż próg, więc kompakcja odpalała co turę. szmelc skaluje teraz domyślne wartości tak, żeby razem zajmowały najwyżej połowę okna modelu (dla 32k: ok. 7,3k + 9k). Wartości wpisane ręcznie (także w `compaction.modelOverrides`) zostają; jeśli się nie mieszczą, szmelc ostrzega przy wyborze modelu.
+**Budżety kompakcji a małe okno.** Domyślne `reserveTokens` (16384) i `keepRecentTokens` (20000) są liczone pod okna 200k. Na 32k zostawały po kompakcji większe niż próg, więc kompakcja odpalała co turę. szmelc-code skaluje teraz domyślne wartości tak, żeby razem zajmowały najwyżej połowę okna modelu (dla 32k: ok. 7,3k + 9k). Wartości wpisane ręcznie (także w `compaction.modelOverrides`) zostają; jeśli się nie mieszczą, szmelc-code ostrzega przy wyborze modelu.
 
-Profil `default` startuje z `ollama/qwen3.8:27b` i motywem `szmelc`. Telemetria instalacji jest domyślnie wyłączona. Self-update przez npm i komunikat o nowej wersji pi są wyłączone, bo dotyczyłyby upstreamowego pi. Aktualizacja szmelca: `szmelc update` (patrz „Aktualizacja i zmiana wersji”).
+Profil `default` startuje z `ollama/qwen3.8:27b` i motywem `szmelc-code`. Telemetria instalacji jest domyślnie wyłączona. Self-update przez npm i komunikat o nowej wersji pi są wyłączone, bo dotyczyłyby upstreamowego pi. Aktualizacja szmelca: `szmelc-code update` (patrz „Aktualizacja i zmiana wersji”).
 
 ## Interfejs
 
 - **`/settings`** ma zakładki: General, Interface, Models, Context, Network, Local models, Experiments. Tab / Shift+Tab (albo strzałki → / ←) przełączają zakładki (skróty `app.settings.nextTab` i `app.settings.previousTab` w `keybindings.json`). Wpisanie znaku przeszukuje wszystkie zakładki naraz, Esc wraca do zakładek. Poza ustawieniami z pi są tu też te, które wcześniej były tylko w `settings.json`: domyślny poziom myślenia, budżety kompakcji (`reserveTokens`, `keepRecentTokens`), pytanie o podsumowanie gałęzi, ponawianie zapytań, wcięcie bloków kodu i możliwości terminala (te ostatnie po restarcie).
 - **`/theme`** otwiera wybór motywu z podglądem na żywo (także tryb automatyczny: osobny motyw dla jasnego i ciemnego terminala). `/theme <nazwa>` albo `/theme jasny/ciemny` ustawia motyw od razu.
 - **`/experiments`** włącza i wyłącza funkcje eksperymentalne. Stan jest w `settings.json` pod `experiments` (`{"<id>": true}`); rozszerzenia czytają go przez `pi.getSettings()`. Lista: `context-ledger` (niżej).
-- Motyw `szmelc` ma akcent `#2a7a7a` i osobne kolory dla nagłówków, kodu, linków, cytatów i ról składni. Nagłówek startowy i `szmelc --help` pokazują logo; pomoc jest kolorowana tylko w terminalu (`| cat` i `NO_COLOR` dają czysty tekst).
+- Motyw `szmelc-code` ma akcent `#2a7a7a` i osobne kolory dla nagłówków, kodu, linków, cytatów i ról składni. Nagłówek startowy i `szmelc-code --help` pokazują logo; pomoc jest kolorowana tylko w terminalu (`| cat` i `NO_COLOR` dają czysty tekst).
 
 ## Nieskończony kontekst (eksperyment `context-ledger`)
 
 Cel: lokalny model (np. `qwen3.8:27b` na 32k) pracuje nad jednym zadaniem dowolnie długo, bez ręcznego `/compact` i bez gubienia ustaleń przy kolejnych streszczeniach. Włączenie: `/experiments` → „Endless context (ledger)” albo `"experiments": {"context-ledger": true}` w `settings.json`. Działa od razu, bez restartu. Wyłączony nic nie zmienia.
 
-- **Ledger zamiast streszczenia.** Kompakcja (automatyczna i `/compact`) nie woła modelu. szmelc dopisuje wycinane wiadomości do ledgera i wstawia go jako podsumowanie. Ledger ma: cel (pierwsza wiadomość użytkownika, dosłownie), późniejsze wiadomości użytkownika, „zrobione” z dowodem (zmieniony plik, zielony test/build/check, commit), nieudane podejścia (czerwony test/build z plikami zmienionymi przed nim i linią błędu) i ostatnią wypowiedź agenta. Wpisy tylko przybywają, więc historia porażek nie ginie przy kolejnych kompakcjach. Linia błędu pochodzi z zapisu sesji, więc przetrwa też ewikcję wyniku. Podsumowanie pokazuje najnowsze wpisy (8 wiadomości, 40 „zrobione”, 20 porażek), żeby zmieściło się w małym oknie; starsze zostają w ledgerze. Ledger jest zapisany w `details` wpisu kompakcji w pliku sesji, więc `/tree` i forki widzą swój własny ledger. Notatka z `/compact <tekst>` trafia do ledgera.
+- **Ledger zamiast streszczenia.** Kompakcja (automatyczna i `/compact`) nie woła modelu. szmelc-code dopisuje wycinane wiadomości do ledgera i wstawia go jako podsumowanie. Ledger ma: cel (pierwsza wiadomość użytkownika, dosłownie), późniejsze wiadomości użytkownika, „zrobione” z dowodem (zmieniony plik, zielony test/build/check, commit), nieudane podejścia (czerwony test/build z plikami zmienionymi przed nim i linią błędu) i ostatnią wypowiedź agenta. Wpisy tylko przybywają, więc historia porażek nie ginie przy kolejnych kompakcjach. Linia błędu pochodzi z zapisu sesji, więc przetrwa też ewikcję wyniku. Podsumowanie pokazuje najnowsze wpisy (8 wiadomości, 40 „zrobione”, 20 porażek), żeby zmieściło się w małym oknie; starsze zostają w ledgerze. Ledger jest zapisany w `details` wpisu kompakcji w pliku sesji, więc `/tree` i forki widzą swój własny ledger. Notatka z `/compact <tekst>` trafia do ledgera.
 - **Ewikcja wyników narzędzi.** Gdy kontekst przekroczy 60% okna, stare wyniki narzędzi (dłuższe niż 1000 znaków, poza świeżym ogonem 25% okna) są podmieniane jednym pakietem na krótką notkę: jakie narzędzie, jakie argumenty, ile znaków. Model może wywołać narzędzie jeszcze raz. To zwykłe wpisy `context_edit`, widoczne w `/tree`; zostają po wyłączeniu eksperymentu. Pakietowanie zmienia kontekst rzadko, co ma znaczenie dla modeli z rekurencyjnym stanem (Gated DeltaNet), które po każdej zmianie przeliczają kontekst od miejsca zmiany.
-- **Stop przy braku postępu.** Po 3 kompakcjach z rzędu bez nowo zmienionego pliku, bez zielonego sprawdzenia lub commitu i bez nowej wiadomości użytkownika szmelc przerywa przebieg i prosi o decyzję. Każda wiadomość użytkownika zeruje licznik.
+- **Stop przy braku postępu.** Po 3 kompakcjach z rzędu bez nowo zmienionego pliku, bez zielonego sprawdzenia lub commitu i bez nowej wiadomości użytkownika szmelc-code przerywa przebieg i prosi o decyzję. Każda wiadomość użytkownika zeruje licznik.
 
 Czego nie ma (świadomie): opisu przebiegu pisanego przez osobny mały model (ledger jest w całości deterministyczny) i ustawień progów (stałe w `extensions/context-ledger/`).
 
 ## Profil `cc`: zgodność z Claude Code
 
 ```bash
-szmelc -P cc
+szmelc-code -P cc
 ```
 
 **Kontekst.** Ładowane są `~/.claude/CLAUDE.md` oraz `CLAUDE.md`, `.claude/CLAUDE.md` i `CLAUDE.local.md` z cwd i katalogów nadrzędnych, razem z `@importami`. Import z pliku projektowego nie wyjdzie poza repozytorium, więc obcy `CLAUDE.md` nie wciągnie `@~/.ssh/id_rsa`. Globalne pliki użytkownika mogą importować dowolną ścieżkę.
@@ -167,7 +167,7 @@ Rozstrzyganie:
 - `deny` ma pierwszeństwo przed `ask`, a `ask` przed `allow`.
 - Polecenie złożone (`a && b | c`) przechodzi tylko wtedy, gdy każda część ma regułę `allow`. Do odmowy wystarczy, że jedna część pasuje do `deny`.
 
-Tryby: `default`, `acceptEdits`, `plan` (tylko odczyt) i `bypassPermissions` (reguły `deny` nadal działają). Tryb `auto` z CC mapuje się na `acceptEdits`, bo szmelc nie ma klasyfikatora. Tryb ustawiasz przez `defaultMode`, `--permission-mode`, `SZMELC_PERMISSION_MODE` albo `/permissions <tryb>`.
+Tryby: `default`, `acceptEdits`, `plan` (tylko odczyt) i `bypassPermissions` (reguły `deny` nadal działają). Tryb `auto` z CC mapuje się na `acceptEdits`, bo szmelc-code nie ma klasyfikatora. Tryb ustawiasz przez `defaultMode`, `--permission-mode`, `SZMELC_PERMISSION_MODE` albo `/permissions <tryb>`.
 
 Pytanie o zgodę daje cztery odpowiedzi:
 
@@ -218,7 +218,7 @@ Narzędzie `subagent` przyjmuje `description`, `prompt` i `subagent_type`, czyli
 Dostępni agenci:
 
 - `general-purpose`: dziecko szmelca z bieżącym profilem i modelem.
-- Agenci `.md` w formacie CC: `name`, `description`, `tools`, `model` we frontmatterze, a treść pliku dołączana jest do promptu systemowego. Szukani w `<profil>/agents/`, `.szmelc/agents/` i `compat.agents`. Projektowi agenci wymagają zaufania.
+- Agenci `.md` w formacie CC: `name`, `description`, `tools`, `model` we frontmatterze, a treść pliku dołączana jest do promptu systemowego. Szukani w `<profil>/agents/`, `.szmelc-code/agents/` i `compat.agents`. Projektowi agenci wymagają zaufania.
 - `profile:<nazwa>`: każdy inny profil jako agent. Wyłączasz przez `"subagents": {"profiles": false}`.
 - Zewnętrzne CLI, tylko po włączeniu (opt-in, bo większość korzysta z płatnych planów): `"subagents": {"external": ["codex", "gemini", "opencode"]}` albo `"*"`. Obsługiwane: `claude -p`, `codex exec`, `gemini -p`, `qwen -p`, `opencode run`, `pi -p`, `droid exec`, `copilot -p`, `grok -p`, `agy -p`, `jcode run`.
 - Własne polecenia: `"subagents": {"custom": {"moj": {"description": "...", "command": ["./agent.sh", "{prompt}"]}}}`.
@@ -227,7 +227,7 @@ Zagnieżdżanie jest ograniczone do dwóch poziomów (`SZMELC_SUBAGENT_DEPTH`).
 
 ## Rozwój
 
-- Kod forka: `packages/coding-agent/src/szmelc/` oraz rozszerzenia `src/extensions/{profiles,compat,local-models,claude-code,subagents}/`. Szablony: `packages/coding-agent/profiles/`.
-- Testy: `./test.sh`, z izolowanym HOME. Pojedynczy plik: `node node_modules/vitest/dist/cli.js --run test/szmelc-profiles.test.ts` w `packages/coding-agent`. Test `#2791` wymaga zbudowanego `dist` (`npm run build`).
+- Kod forka: `packages/coding-agent/src/szmelc-code/` oraz rozszerzenia `src/extensions/{profiles,compat,local-models,claude-code,subagents}/`. Szablony: `packages/coding-agent/profiles/`.
+- Testy: `./test.sh`, z izolowanym HOME. Pojedynczy plik: `node node_modules/vitest/dist/cli.js --run test/szmelc-code-profiles.test.ts` w `packages/coding-agent`. Test `#2791` wymaga zbudowanego `dist` (`npm run build`).
 - Sprawdzenie: `npm run check`.
 - Aktualizacja z upstreamu pi: jednorazowo `git remote add upstream https://github.com/earendil-works/pi.git`, potem `git fetch upstream && git merge upstream/main`. Zmiany w rdzeniu pi są celowo małe: `config.ts`, `main.ts`, `resource-loader.ts`, `trust-manager.ts` i branding.
