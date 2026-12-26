@@ -13,6 +13,7 @@ import {
 import {
 	createLocalProvider,
 	normalizeServerUrl,
+	SZMELC_ROUTER,
 	toLocalModel,
 	WRAPI,
 } from "../src/extensions/local-models/openai-local.ts";
@@ -139,6 +140,31 @@ describe("wrapi backend", () => {
 		expect(WRAPI.defaultUrl).toBe("http://127.0.0.1:8787");
 		expect(WRAPI.urlEnv).toBe("WRAPI_BASE_URL");
 		expect(normalizeServerUrl("http://127.0.0.1:8787/v1/")).toBe("http://127.0.0.1:8787");
+	});
+
+	it("lists szmelc-router's route aliases and WRAPI's web chats inside it", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => ({
+				ok: true,
+				json: async () => ({
+					data: [
+						{ id: "auto", owned_by: "szmelc-router" },
+						{ id: "agent", owned_by: "szmelc-router/agentic" },
+						{ id: "groq/llama-3.1-8b-instant", owned_by: "groq" },
+					],
+				}),
+			})),
+		);
+		const infos = await SZMELC_ROUTER.list("http://127.0.0.1:8788", AbortSignal.timeout(1000));
+		expect(infos.map((info) => info.id)).toEqual(["auto", "agent", "wrapi/auto", "wrapi/pool"]);
+		expect(infos.filter((info) => info.tools === false).map((info) => info.id)).toEqual(["wrapi/auto", "wrapi/pool"]);
+		expect(SZMELC_ROUTER.defaultUrl).toBe("http://127.0.0.1:8788");
+		expect(SZMELC_ROUTER.urlEnv).toBe("SZMELC_ROUTER_URL");
+		expect(toLocalModel(SZMELC_ROUTER, infos[0], "http://127.0.0.1:8788")).toMatchObject({
+			provider: "szmelc-router",
+			baseUrl: "http://127.0.0.1:8788/v1",
+		});
 	});
 });
 

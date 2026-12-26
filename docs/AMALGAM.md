@@ -24,6 +24,9 @@ szmelc-code --preset deepseek    # via router: deepseek/deepseek-chat
 szmelc-code --preset wrapi       # via router: wrapi/auto — free web AI chats (WRAPI)
                             #   env: SZMELC_WRAPI_MODEL (driver id, auto or pool);
                             #   needs the wrapi daemon: wrapi daemon start
+szmelc-code --preset router      # szmelc-router, the Szmelc stack's one endpoint: route alias auto
+                            #   env: SZMELC_ROUTER_URL (default :8788), SZMELC_ROUTER_MODEL
+                            #   (auto, fast, code, wrapi/auto …); pi engine: --model szmelc-router/<id>
 szmelc-code --preset qwen        # via router: alibaba/qwen3-coder-plus
                             #   env: QWEN_API_KEY | DASHSCOPE_API_KEY | MODELSCOPE_API_KEY
 szmelc-code --preset openrouter  # via router (SZMELC_OPENROUTER_MODEL to pick)
