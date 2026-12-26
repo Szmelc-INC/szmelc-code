@@ -6,7 +6,7 @@
 #   szmelc-code --cc [args...]        CC engine (optional; Claude-Code-derived,
 #                                     only when the tree carries cc-engine)
 #   szmelc-code --with-router ...    run the CC engine through szmelc-router
-#   szmelc-code --preset glm|wrapi|deepseek|qwen|openrouter|ollama|auto
+#   szmelc-code --preset glm|wrapi|router|deepseek|qwen|openrouter|ollama|auto
 #                               wire the engine to a model source (AMALGAM);
 #                               with the default pi engine the wrapi/ollama/auto
 #                               presets map straight onto its model ids
@@ -318,6 +318,11 @@ preset_wrapi() {
   preset_via_router "wrapi/${SZMELC_WRAPI_MODEL:-auto}"
 }
 
+preset_router() { # the Szmelc stack's one endpoint: route aliases + WRAPI's web chats (wrapi/auto)
+  router_health || die "szmelc-router is not answering at $ROUTER_URL — start it with: szmelc-code router start"
+  preset_via_router "${SZMELC_ROUTER_MODEL:-auto}"
+}
+
 preset_auto() {
   if [ -n "${ZAI_API_KEY:-}" ]; then preset_glm;
   elif wrapi_health; then preset_wrapi;
@@ -343,7 +348,7 @@ models_cmd() {
     echo "router not running — start it with: szmelc-code router start"
   fi
   echo
-  echo "presets: glm wrapi deepseek qwen openrouter ollama auto   (szmelc-code --preset <name>)"
+  echo "presets: glm wrapi router deepseek qwen openrouter ollama auto   (szmelc-code --preset <name>)"
 }
 
 
@@ -406,8 +411,9 @@ if [ -n "${PRESET:-}" ]; then
       qwen)       preset_qwen ;;
       openrouter) preset_openrouter ;;
       ollama)     preset_ollama ;;
+      router)     preset_router ;;
       auto)       preset_auto ;;
-      *)          die "unknown preset '$PRESET' (glm wrapi deepseek qwen openrouter ollama auto)" ;;
+      *)          die "unknown preset '$PRESET' (glm wrapi router deepseek qwen openrouter ollama auto)" ;;
     esac
   else
     case "$PRESET" in
@@ -417,6 +423,11 @@ if [ -n "${PRESET:-}" ]; then
         note "preset wrapi: wrapi/${SZMELC_WRAPI_MODEL:-auto} (drivers + auto/pool — szmelc-code models lists them)"
         ;;
       ollama)     preset_pi_ollama ;;
+      router)
+        router_health || die "szmelc-router is not answering at $ROUTER_URL — start it with: szmelc-code router start"
+        ARGS+=(--model "szmelc-router/${SZMELC_ROUTER_MODEL:-auto}")
+        note "preset router: szmelc-router/${SZMELC_ROUTER_MODEL:-auto} at $ROUTER_URL (wrapi/auto = web chats inside it)"
+        ;;
       auto)
         if wrapi_health; then
           ARGS+=(--model "wrapi/${SZMELC_WRAPI_MODEL:-auto}")
@@ -428,7 +439,7 @@ if [ -n "${PRESET:-}" ]; then
       glm|deepseek|qwen|openrouter)
         die "the '$PRESET' preset wires the CC engine (--cc); the pi engine takes providers from its profiles (~/.szmelc) — or use the wrapi/ollama presets"
         ;;
-      *)          die "unknown preset '$PRESET' (glm wrapi deepseek qwen openrouter ollama auto)" ;;
+      *)          die "unknown preset '$PRESET' (glm wrapi router deepseek qwen openrouter ollama auto)" ;;
     esac
   fi
 fi

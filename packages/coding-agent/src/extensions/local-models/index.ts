@@ -15,11 +15,17 @@ import {
 	OLLAMA_PROVIDER_ID,
 	ollamaServerUrl,
 } from "./ollama.ts";
-import { createLocalProvider, LM_STUDIO, normalizeServerUrl, VLLM, WRAPI } from "./openai-local.ts";
+import { createLocalProvider, LM_STUDIO, normalizeServerUrl, SZMELC_ROUTER, VLLM, WRAPI } from "./openai-local.ts";
 import { streamWithPromptedTools } from "./prompted-tools.ts";
 
 /** The providers of the local model servers, refreshed together when their settings change. */
-export const LOCAL_MODEL_PROVIDER_IDS: readonly string[] = [OLLAMA_PROVIDER_ID, LM_STUDIO.id, VLLM.id, WRAPI.id];
+export const LOCAL_MODEL_PROVIDER_IDS: readonly string[] = [
+	OLLAMA_PROVIDER_ID,
+	LM_STUDIO.id,
+	VLLM.id,
+	WRAPI.id,
+	SZMELC_ROUTER.id,
+];
 
 // Startup waits at most this long for the local servers (setting `localModels.startupProbeMs`); one that is
 // not running refuses at once.
@@ -43,6 +49,7 @@ export function createLocalModelsExtension(): ExtensionFactory {
 			...(startup.lmStudio === false ? [] : [LM_STUDIO]),
 			...(startup.vllm === false ? [] : [VLLM]),
 			...(startup.wrapi === false ? [] : [WRAPI]),
+			...(startup.szmelcRouter === false ? [] : [SZMELC_ROUTER]),
 		];
 		const locals = backends.map((backend) => ({
 			backend,

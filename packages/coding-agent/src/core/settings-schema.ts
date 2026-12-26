@@ -178,6 +178,12 @@ const LocalModelsSettingsSchema = Type.Object({
 			default: true,
 		}),
 	),
+	szmelcRouter: Type.Optional(
+		Type.Boolean({
+			description: "Look for szmelc-router, the Szmelc stack's one endpoint (route aliases and WRAPI's web chats).",
+			default: true,
+		}),
+	),
 });
 
 function codemodeMode(options?: TSchemaOptions) {
