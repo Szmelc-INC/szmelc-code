@@ -1,4 +1,4 @@
-// Installs szmelc releases from the source checkout's git tags and switches the version the system runs.
+// Installs szmelc-code releases from the source checkout's git tags and switches the version the system runs.
 import {
 	chmodSync,
 	existsSync,
@@ -25,7 +25,7 @@ export interface SourceReleaseUpdateOptions {
 	force: boolean;
 }
 
-// Namespaced so upstream pi's plain vX.Y.Z tags, fetched into the same repository, never count as szmelc releases.
+// Namespaced so upstream pi's plain vX.Y.Z tags, fetched into the same repository, never count as szmelc-code releases.
 const RELEASE_TAG_PREFIX = `${APP_NAME}-v`;
 const RELEASE_VERSION_RE = /^\d+\.\d+\.\d+$/;
 const LAUNCHER_ENV = "SZMELC_LAUNCHER";
@@ -221,7 +221,7 @@ function getShimPath(root: string): string {
 	return join(root, "bin", APP_NAME);
 }
 
-// Repoint the symlink the user started szmelc through (e.g. ~/.local/bin/szmelc) at the shim, once.
+// Repoint the symlink the user started szmelc-code through (e.g. ~/.local/bin/szmelc-code) at the shim, once.
 function linkLauncher(root: string): void {
 	const shimPath = getShimPath(root);
 	if (!existsSync(shimPath)) return;

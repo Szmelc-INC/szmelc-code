@@ -85,7 +85,7 @@ export function createContextLedgerExtension(): ExtensionFactory {
 			ctx.abort();
 			ctx.ui.notify(
 				`No progress over the last ${ledger.idleCompactions} compactions: no file changed, no check passed, ` +
-					"no commit. szmelc stopped the run; tell the agent how to continue.",
+					"no commit. szmelc-code stopped the run; tell the agent how to continue.",
 				"warning",
 			);
 		});

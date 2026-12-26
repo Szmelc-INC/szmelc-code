@@ -4,7 +4,7 @@
 // deliberately Claude-Code-shaped (.zcode-plugin manifests recognize
 // .claude-plugin, skills/commands are SKILL.md/.md files), and the .agents/
 // scopes are shared with other harnesses (DeepSeek dsh reads .agents/,
-// opencode implements the Agent Skills standard). szmelc therefore discovers
+// opencode implements the Agent Skills standard). szmelc-code therefore discovers
 // the .zcode and .agents scopes alongside .claude everywhere:
 //
 //   skills/commands:  ~/.zcode/<subdir>, ~/.agents/<subdir>,

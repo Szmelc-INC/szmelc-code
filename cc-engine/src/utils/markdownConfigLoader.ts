@@ -265,7 +265,7 @@ export function getProjectDirsUpToHome(
       if (!isFsInaccessible(e)) throw e
     }
 
-    // szmelc: ZCode ecosystem scopes (.zcode, .agents) at the same level.
+    // szmelc-code: ZCode ecosystem scopes (.zcode, .agents) at the same level.
     // ZCode itself ranks user scope above workspace; within one level this
     // preserves the .claude > .zcode > .agents order used by ZCode discovery.
     for (const zcodeSubdir of zcodeProjectSubdirs(current, subdir)) {
@@ -347,7 +347,7 @@ export const loadMarkdownFilesForSubdir = memoize(
       }
     }
 
-    // szmelc: ZCode ecosystem user scopes (see docs/AMALGAM.md).
+    // szmelc-code: ZCode ecosystem user scopes (see docs/AMALGAM.md).
     const zcodeUserDirs = zcodeUserSubdirs(subdir)
 
     const [managedFiles, userFiles, projectFilesNested] = await Promise.all([

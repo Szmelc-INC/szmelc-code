@@ -16,8 +16,8 @@ rsync -a --exclude .git --exclude .github --exclude docker --exclude example \
       --exclude runs --exclude .claude /path/to/szmelc-router/ szmelc-router/
 ```
 
-The `bin/szmelc` dispatcher builds and runs this router:
+The `bin/szmelc-code` dispatcher builds and runs this router:
 
-- `szmelc router status|start|stop|url|config` — manage the router daemon
-- `szmelc --with-router` — start (or reuse) the router for this session and
+- `szmelc-code router status|start|stop|url|config` — manage the router daemon
+- `szmelc-code --with-router` — start (or reuse) the router for this session and
   point the engine at it via `ANTHROPIC_BASE_URL`

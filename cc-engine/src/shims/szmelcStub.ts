@@ -5,7 +5,7 @@
 // or dereferencing any of its exports yields another black-hole proxy, so
 // the boot path survives missing subsystems instead of crashing. Set
 // SZMELC_CC_STUB_DEBUG=1 to log every stub access to stderr; accesses are
-// always appended to ~/.cache/szmelc/cc-stub-usage.log (first use per symbol).
+// always appended to ~/.cache/szmelc-code/cc-stub-usage.log (first use per symbol).
 
 import { appendFileSync, mkdirSync } from 'fs'
 import { homedir } from 'os'
@@ -18,13 +18,13 @@ function usageLog(origin: string, what: string, kind: string): void {
   const key = `${origin}:${what}:${kind}`
   if (seen.has(key)) return
   seen.add(key)
-  const line = `[szmelc stub] ${kind} ${origin}#${what}`
+  const line = `[szmelc-code stub] ${kind} ${origin}#${what}`
   if (DEBUG) {
     // eslint-disable-next-line no-console
     console.error(line)
   }
   try {
-    const dir = join(homedir(), '.cache', 'szmelc')
+    const dir = join(homedir(), '.cache', 'szmelc-code')
     mkdirSync(dir, { recursive: true })
     appendFileSync(join(dir, 'cc-stub-usage.log'), `${line}\n`)
   } catch {
@@ -49,10 +49,10 @@ function makeStub(origin: string, name: string): any {
         return undefined
       }
       if (prop === Symbol.toPrimitive) {
-        return (_hint: string) => `[szmelc stub ${origin}#${name}]`
+        return (_hint: string) => `[szmelc-code stub ${origin}#${name}]`
       }
       if (prop === 'toString' || prop === 'toLocaleString') {
-        return () => `[szmelc stub ${origin}#${name}]`
+        return () => `[szmelc-code stub ${origin}#${name}]`
       }
       if (prop === 'valueOf') {
         return () => 0

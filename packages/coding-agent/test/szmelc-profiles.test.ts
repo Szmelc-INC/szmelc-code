@@ -28,7 +28,7 @@ let home: string;
 
 beforeEach(() => {
 	// A fresh home per test also gives the cached profile resolution a fresh key.
-	home = mkdtempSync(join(tmpdir(), "szmelc-profiles-"));
+	home = mkdtempSync(join(tmpdir(), "szmelc-code-profiles-"));
 	vi.stubEnv(ENV_HOME, home);
 	vi.stubEnv(ENV_PROFILE, undefined);
 	vi.stubEnv(ENV_AGENT_DIR, undefined);

@@ -19,7 +19,7 @@ import {
   isLocalHost,
   saveGatewayCatalog,
   type GatewayCatalog,
-} from '../../utils/szmelc/gatewayModels.js'
+} from '../../utils/szmelc-code/gatewayModels.js'
 import { getModelOptions } from '../../utils/model/modelOptions.js'
 
 const MANUAL = '__szmelc_manual__'
@@ -94,7 +94,7 @@ function GatewayModelsBrowser({ onDone }: { onDone: LocalJSXCommandOnDone }) {
     return (
       <Pane title="Models (no gateway configured)">
         <Text dimColor>
-          Tip: start with szmelc --with-router (or set ANTHROPIC_BASE_URL) to browse Local and Remote models.
+          Tip: start with szmelc-code --with-router (or set ANTHROPIC_BASE_URL) to browse Local and Remote models.
         </Text>
         <Select<string>
           options={options}
@@ -114,7 +114,7 @@ function GatewayModelsBrowser({ onDone }: { onDone: LocalJSXCommandOnDone }) {
         <Text color="error">
           Gateway {catalog.baseUrl} not reachable ({catalog.error}).
         </Text>
-        <Text> Start it with: szmelc router start (or --with-router)</Text>
+        <Text> Start it with: szmelc-code router start (or --with-router)</Text>
         <Select<string>
           options={[
             { label: 'Retry', value: '__retry__' },

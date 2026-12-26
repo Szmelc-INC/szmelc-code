@@ -172,6 +172,12 @@ const LocalModelsSettingsSchema = Type.Object({
 	),
 	lmStudio: Type.Optional(Type.Boolean({ description: "Look for an LM Studio server.", default: true })),
 	vllm: Type.Optional(Type.Boolean({ description: "Look for a vLLM server.", default: true })),
+	wrapi: Type.Optional(
+		Type.Boolean({
+			description: "Look for a WRAPI daemon (free web AI chats: Google AI Mode, ChatGPT, Mercury, …).",
+			default: true,
+		}),
+	),
 });
 
 function codemodeMode(options?: TSchemaOptions) {

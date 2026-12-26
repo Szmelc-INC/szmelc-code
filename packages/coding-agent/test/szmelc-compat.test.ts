@@ -18,7 +18,7 @@ function write(path: string, content: string): void {
 }
 
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "szmelc-compat-"));
+	root = mkdtempSync(join(tmpdir(), "szmelc-code-compat-"));
 	agentDir = join(root, "profile");
 	repo = join(root, "repo");
 	write(join(repo, ".git", "HEAD"), "ref: refs/heads/main\n");

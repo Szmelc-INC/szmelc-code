@@ -15,7 +15,7 @@ function write(path: string, content: string): void {
 }
 
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "szmelc-subagents-"));
+	root = mkdtempSync(join(tmpdir(), "szmelc-code-subagents-"));
 	vi.stubEnv(ENV_HOME, join(root, "home"));
 	vi.stubEnv(ENV_PROFILE, "main");
 	vi.stubEnv(ENV_AGENT_DIR, undefined);
