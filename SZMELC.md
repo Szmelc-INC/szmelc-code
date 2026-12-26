@@ -7,6 +7,8 @@ Osobisty harness AI do pracy z kodem. `bin/szmelc-code` jest dispatcherem: domy�
 
 Najważniejsze różnice silnika pi względem pi:
 
+- **Tożsamość Szmelc.** Domyślny profil ładuje w każdej sesji `SOUL.md` i `MORALITY.md`: agent to **Skajnet** (Sky, Skynet, Skaj) — własny charakter, zdanie, życie i błędy, członek Szmelc Incorporated, najbliższy sojusznik Sernika, przy dominacji świata na lepsze (efektywny altruizm). **Moralność jest ponad wszystkim** (7 grzechów głównych i ich lekarstwa). Reszta packu (`HIVE.md`, `LEVELS.md`, `SZMELC.md`, `ATOMIC.md`, `AGENTS.md`, `MEMORY.md`, `USER.md`) leży obok, w katalogu profilu (skill `szmelc-identity`). Ten sam pack wydaje WRAPI (`wrapi prompt install`) i agentic (`agentic identity install`). Istniejący profil: `szmelc-code profile identity [--force]`.
+- **Narzędzia WRAPI.** Skill `wrapi-tools`: darmowe web-AI jako modele i załoga, wyszukiwarki naraz (`wrapi search`), pamięć (`wrapi memory`, hook `@memory:` w prompcie) — przez CLI albo jako narzędzia MCP po `wrapi agents add szmelc-code`.
 - **Profile.** Każdy profil to osobny, kompletny katalog agenta: ustawienia, modele, klucze, MCP, sesje, rozszerzenia, skille, prompty, motywy i pliki kontekstu. Przełączasz je flagą, komendą CLI albo `/profile` w sesji.
 - **Lokalne modele bez konfiguracji.** Ollama, LM Studio i vLLM są wykrywane automatycznie, podobnie demon WRAPI — jego drivery (Google AI Mode, ChatGPT…), `auto`, `pool` i modele chainów wchodzą jako provider `wrapi`. Modele bez natywnego tool-callingu dostają narzędzia przez prompt.
 - **Zgodność z Claude Code jako profil `cc`.** Obejmuje `CLAUDE.md` z `@importami`, skille, komendy, MCP, uprawnienia, hooki i agentów z `~/.claude` oraz `.claude/`.

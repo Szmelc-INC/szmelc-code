@@ -15,6 +15,7 @@ import { getContextFilePolicy, readProfileManifest } from "./profile-manifest.ts
 import {
 	createProfile,
 	findProfileTemplate,
+	installIdentity,
 	isKnownProfile,
 	listProfiles,
 	listProfileTemplates,
@@ -30,6 +31,7 @@ const HELP = `${chalk.bold("Usage:")}
   ${APP_NAME} profile new <name> [--from <src>]  Create a profile from a template or another profile
   ${APP_NAME} profile rm <name> --yes            Delete a profile, including its sessions
   ${APP_NAME} profile path [name]                Print a profile's directory
+  ${APP_NAME} profile identity [name] [--force]  Bring the Szmelc identity (SOUL.md, MORALITY.md, ...) into a profile
   ${APP_NAME} --profile <name> ...               Run once with another profile (short: -P)
 
 Every profile is a complete, independent agent directory: settings, models, credentials,
@@ -63,6 +65,8 @@ export function runProfileCommand(args: string[]): number {
 			case "path":
 				console.log(rest[0] ? getProfileDir(requireName(rest[0], "path")) : getActiveProfile().dir);
 				return 0;
+			case "identity":
+				return identityCommand(rest[0], rest.includes("--force"));
 			case "--help":
 			case "-h":
 			case "help":
@@ -188,5 +192,24 @@ function removeCommand(name: string, confirmed: boolean): number {
 	}
 	removeProfile(name);
 	console.log(chalk.green(`Deleted profile ${name}`));
+	return 0;
+}
+
+function identityCommand(name: string | undefined, force: boolean): number {
+	const profile =
+		name === undefined || name.startsWith("-")
+			? getActiveProfile()
+			: { name: requireName(name, "identity"), dir: getProfileDir(name), source: "env" as const };
+	const { written, kept } = installIdentity(profile, force);
+	console.log(chalk.green(`The Szmelc identity is in ${profile.name}: ${profile.dir}`));
+	for (const file of written) console.log(`  wrote  ${file}`);
+	for (const file of kept) console.log(chalk.dim(`  kept   ${file}   (there already; --force overwrites)`));
+	if (kept.includes("AGENTS.md")) {
+		console.log(
+			chalk.dim(
+				`SOUL.md and MORALITY.md load in every session; the rest of the pack is beside your own files (skill: szmelc-identity).`,
+			),
+		);
+	}
 	return 0;
 }
