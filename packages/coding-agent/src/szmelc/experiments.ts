@@ -20,7 +20,8 @@ export const EXPERIMENTS: readonly Experiment[] = [
 		label: "Endless context (ledger)",
 		description:
 			"Compaction rebuilds context from a work ledger without calling the model, old tool output is " +
-			"swapped for stubs, and work stops after compactions without progress.",
+			"swapped for stubs, the oldest history rolls into one-liners kept in a session memory file, and " +
+			"work stops after compactions without progress.",
 		enabledByDefault: false,
 	},
 ];
