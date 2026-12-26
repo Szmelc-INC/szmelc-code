@@ -563,8 +563,8 @@ export type GlobalConfig = {
   // Additional model options for the model picker (fetched during bootstrap).
   additionalModelOptionsCache?: ModelOption[]
 
-  // szmelc: snapshot of the gateway's live /v1/models catalog (szmelc-router,
-  // Ollama proxy, ...). Refreshed opportunistically; see utils/szmelc/gatewayModels.ts
+  // szmelc-code: snapshot of the gateway's live /v1/models catalog (szmelc-router,
+  // Ollama proxy, ...). Refreshed opportunistically; see utils/szmelc-code/gatewayModels.ts
   szmelcGatewayModelsCache?: {
     baseUrl: string
     host: string

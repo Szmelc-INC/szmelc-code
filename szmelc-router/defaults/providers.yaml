@@ -365,3 +365,11 @@ providers:
     allow_insecure_upstream: true  # local sidecar: loopback base_url is the point
     weight: 50
     notes: "FreeLLMAPI sidecar (87 providers, 1,313 free endpoints). Models: auto, auto:smart, auto:fast, or any catalog id. A fla_ license key is not this key — see `szmelc-router live`."
+
+  - name: wrapi
+    impl: openailike
+    base_url: "${WRAPI_BASE_URL:-http://127.0.0.1:8787/v1}"
+    kind: sidecar
+    allow_insecure_upstream: true  # local sidecar: loopback base_url is the point
+    weight: 50
+    notes: "WRAPI sidecar: free web AI chats (Google AI Mode, ChatGPT, Mercury, Lumo, Ecosia, …) through a hidden Chromium. Models: any driver id plus auto (best site now) and pool (first usable); live catalog from its /v1/models. Needs 'wrapi daemon start'. Route alias: web."

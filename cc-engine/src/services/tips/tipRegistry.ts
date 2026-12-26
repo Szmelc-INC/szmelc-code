@@ -272,7 +272,7 @@ const externalTips: Tip[] = [
   {
     id: 'todo-list',
     content: async () =>
-      'Ask szmelc to create a todo list when working on complex tasks to track progress and remain on track',
+      'Ask szmelc-code to create a todo list when working on complex tasks to track progress and remain on track',
     cooldownSessions: 20,
     isRelevant: async () => true,
   },

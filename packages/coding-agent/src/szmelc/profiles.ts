@@ -1,5 +1,5 @@
 // The profile store: bundled templates, creating, copying, listing, removing and selecting profiles.
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import {
 	type ActiveProfile,
@@ -17,7 +17,64 @@ import {
 	isValidProfileName,
 	readActiveProfileName,
 } from "../config.ts";
-import { PROFILE_MANIFEST_FILE, readProfileManifest } from "./profile-manifest.ts";
+import { DEFAULT_CONTEXT_FILES, PROFILE_MANIFEST_FILE, readProfileManifest } from "./profile-manifest.ts";
+
+/** The identity pack: who a Szmelc agent is, one document per file (kept in step with WRAPI's soul pack). */
+export const IDENTITY_FILES = [
+	"SOUL.md",
+	"MORALITY.md",
+	"HIVE.md",
+	"LEVELS.md",
+	"SZMELC.md",
+	"ATOMIC.md",
+	"AGENTS.md",
+	"MEMORY.md",
+	"USER.md",
+];
+
+/** The documents of the pack every session loads; the rest is read when a task needs them. */
+export const IDENTITY_CONTEXT_FILES = ["SOUL.md", "MORALITY.md"];
+
+/**
+ * Bring the identity pack into a profile that predates it: the files are copied from the
+ * default template (a file that is there stays, unless force), and the manifest learns to
+ * load every context file, the identity among them.
+ */
+export function installIdentity(profile: ActiveProfile, force = false): { written: string[]; kept: string[] } {
+	const template = findProfileTemplate(DEFAULT_PROFILE_NAME);
+	if (!template) {
+		throw new Error("The default profile template is missing.");
+	}
+	ensureProfileDir(profile);
+	const written: string[] = [];
+	const kept: string[] = [];
+	for (const file of IDENTITY_FILES) {
+		const target = join(profile.dir, file);
+		if (existsSync(target) && !force) {
+			kept.push(file);
+			continue;
+		}
+		copyFileSync(join(template, file), target);
+		written.push(file);
+	}
+	const path = join(profile.dir, PROFILE_MANIFEST_FILE);
+	let raw: Record<string, unknown> = {};
+	if (existsSync(path)) {
+		raw = JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
+	}
+	const files = Array.isArray(raw.contextFiles)
+		? raw.contextFiles.filter((file): file is string => typeof file === "string")
+		: [...DEFAULT_CONTEXT_FILES];
+	for (const file of IDENTITY_CONTEXT_FILES) {
+		if (!files.includes(file)) {
+			files.push(file);
+		}
+	}
+	raw.contextFiles = files;
+	raw.contextFileMode ??= "all";
+	writeFileSync(path, `${JSON.stringify(raw, null, "\t")}\n`);
+	return { written, kept };
+}
 
 /** A profile directory or bundled template. */
 export interface ProfileEntry {

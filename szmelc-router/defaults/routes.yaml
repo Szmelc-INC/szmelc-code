@@ -41,6 +41,13 @@ routes:
     - pollinations/gpt-4o-mini
     - ollama/llama3.2:1b
 
+  # ── web AI chats (WRAPI): free, slow (a real browser), web-connected ───────
+  # Not in the default chains on purpose: a headless Chromium is not a fast
+  # API. Pick `web` or a driver when web access or a second opinion matters.
+  web:
+    - wrapi/auto
+    - wrapi/pool
+
   code:
     - groq/llama-3.3-70b-versatile
     - openrouter/qwen/qwen-2.5-coder-32b-instruct:free
