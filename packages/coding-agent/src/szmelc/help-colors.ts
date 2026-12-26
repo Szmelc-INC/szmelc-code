@@ -1,4 +1,4 @@
-// Colors for `szmelc --help`: the logo on top, then section headers, commands, flags, arguments and
+// Colors for `szmelc-code --help`: the logo on top, then section headers, commands, flags, arguments and
 // descriptions each in their own shade, recognized from the layout of the plain help text.
 import chalk from "chalk";
 import { APP_NAME, VERSION } from "../config.ts";

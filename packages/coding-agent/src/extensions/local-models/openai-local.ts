@@ -81,6 +81,20 @@ export const VLLM: LocalOpenAIBackend = {
 	},
 };
 
+/** WRAPI: free web AI chats through a hidden Chromium. `/v1/models` lists the site drivers, `auto`, `pool`
+ *  and the chain models (a chain runs when its model id is picked). No native tool calling: tools arrive
+ *  through the prompt, like every other backend that reports `tools: false`. */
+export const WRAPI: LocalOpenAIBackend = {
+	id: "wrapi",
+	name: "WRAPI",
+	defaultUrl: "http://127.0.0.1:8787",
+	urlEnv: "WRAPI_BASE_URL",
+	async list(serverUrl, signal) {
+		const data = await fetchJson<{ data?: Array<{ id: string }> }>(`${serverUrl}/v1/models`, signal);
+		return (data.data ?? []).map((model) => ({ id: model.id, tools: false }));
+	},
+};
+
 async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
 	const response = await fetch(url, { signal });
 	if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);

@@ -1,3 +1,6 @@
 {
-	"description": "szmelc defaults: local models first, AGENTS.md and CLAUDE.md context"
+	"description": "szmelc-code defaults: local models first; AGENTS.md and CLAUDE.md context; the Szmelc identity (SOUL.md, MORALITY.md)",
+	"contextFileMode": "all",
+	"contextImports": true,
+	"contextFiles": ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD", "SOUL.md", "MORALITY.md"]
 }

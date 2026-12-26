@@ -1,6 +1,6 @@
 {
   "name": "@szmelc/cc-engine",
-  "version": "2.1.0",
+  "version": "2.2.1",
   "description": "szmelc code \u2014 Claude-Code-engine based terminal coding agent (local build)",
   "license": "UNLICENSED",
   "private": true,

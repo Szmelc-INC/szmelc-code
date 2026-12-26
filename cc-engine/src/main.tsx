@@ -965,7 +965,7 @@ async function run(): Promise<CommanderCommand> {
     }
     profileCheckpoint('preAction_after_settings_sync');
   });
-  program.name('szmelc').description(`szmelc code - starts an interactive session by default, use -p/--print for non-interactive output`).argument('[prompt]', 'Your prompt', String)
+  program.name('szmelc-code').description(`szmelc code - starts an interactive session by default, use -p/--print for non-interactive output`).argument('[prompt]', 'Your prompt', String)
   // Subcommands inherit helpOption via commander's copyInheritedSettings —
   // setting it once here covers mcp, plugin, auth, and all other subcommands.
   .helpOption('-h, --help', 'Display help for command').option('-d, --debug [filter]', 'Enable debug mode with optional category filtering (e.g., "api,hooks" or "!1p,!file")', (_value: string | true) => {
@@ -2351,8 +2351,8 @@ async function run(): Promise<CommanderCommand> {
 
       // Fetch bootstrap data from the server and update all cache values.
       void fetchBootstrapData();
-      // szmelc: opportunistically refresh the gateway /v1/models catalog
-      void import('./utils/szmelc/gatewayModels.js').then(m => m.refreshGatewayCatalog());
+      // szmelc-code: opportunistically refresh the gateway /v1/models catalog
+      void import('./utils/szmelc-code/gatewayModels.js').then(m => m.refreshGatewayCatalog());
 
       // TODO: Consolidate other prefetches into a single bootstrap request.
       void prefetchPassesEligibility();

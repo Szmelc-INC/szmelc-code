@@ -5,7 +5,7 @@ import { theme } from "../theme/theme.ts";
 const CORAL = rgbColor(228, 138, 122);
 const BLUE = rgbColor(79, 142, 179);
 const YELLOW = rgbColor(234, 182, 93);
-// szmelc's brand teal and two shades of it for the logo's eye and base.
+// szmelc-code's brand teal and two shades of it for the logo's eye and base.
 const TEAL = rgbColor(42, 122, 122);
 const TEAL_LIGHT = rgbColor(110, 200, 194);
 const TEAL_DARK = rgbColor(28, 84, 84);
@@ -45,7 +45,7 @@ export function appWordmark(): string {
 }
 
 /**
- * szmelc's logo, the eye of providence: 9 cells wide and 4 lines tall, every line padded to the full width
+ * szmelc-code's logo, the eye of providence: 9 cells wide and 4 lines tall, every line padded to the full width
  * so text beside it stays aligned. The eye is light teal, the pyramid brand teal, the base dark teal.
  */
 export function szmelcLogoLines(): [string, string, string, string] {

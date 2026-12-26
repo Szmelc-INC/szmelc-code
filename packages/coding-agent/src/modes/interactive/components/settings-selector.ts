@@ -102,7 +102,7 @@ export interface SettingsConfig {
 	fullscreenCopyOnSelect: boolean;
 	fullscreenWheelScrollLines: WheelScrollLines;
 	warnings: WarningSettings;
-	/** Settings szmelc adds, each with its tab and its own change handler. */
+	/** Settings szmelc-code adds, each with its tab and its own change handler. */
 	extraItems?: readonly ExtraSettingItem[];
 }
 

@@ -10,6 +10,12 @@ import {
 	ollamaServerUrl,
 	toOllamaModel,
 } from "../src/extensions/local-models/ollama.ts";
+import {
+	createLocalProvider,
+	normalizeServerUrl,
+	toLocalModel,
+	WRAPI,
+} from "../src/extensions/local-models/openai-local.ts";
 import { describeTools, parseToolCalls, toToolCall } from "../src/extensions/local-models/prompted-tools.ts";
 
 function message(content: AssistantMessage["content"], stopReason: AssistantMessage["stopReason"]): AssistantMessage {
@@ -98,6 +104,41 @@ describe("prompted tool calls", () => {
 		expect(text).toContain("## read\nRead a file");
 		expect(text).toContain('"path":{"type":"string"}');
 		expect(text).toContain("<tool_call>");
+	});
+});
+
+describe("wrapi backend", () => {
+	it("lists drivers, auto, pool and chain models, all without native tool calling", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => ({
+				ok: true,
+				status: 200,
+				json: async () => ({
+					data: [{ id: "google-ai" }, { id: "chatgpt" }, { id: "auto" }, { id: "pool" }, { id: "chain/council" }],
+				}),
+			})),
+		);
+		const infos = await WRAPI.list("http://127.0.0.1:8787", AbortSignal.timeout(1000));
+		expect(infos.map((info) => info.id)).toEqual(["google-ai", "chatgpt", "auto", "pool", "chain/council"]);
+		expect(infos.every((info) => info.tools === false)).toBe(true);
+		const model = toLocalModel(WRAPI, infos[0], "http://127.0.0.1:8787");
+		expect(model).toMatchObject({
+			id: "google-ai",
+			provider: "wrapi",
+			baseUrl: "http://127.0.0.1:8787/v1",
+			contextWindow: 32768,
+		});
+	});
+
+	it("registers as the wrapi provider and normalizes its address", () => {
+		const controller = createLocalProvider(WRAPI, vi.fn() as never);
+		controller.setCatalog([{ id: "auto", tools: false }], "http://127.0.0.1:8787");
+		expect(controller.provider.id).toBe("wrapi");
+		expect(controller.provider.getModels()).toHaveLength(1);
+		expect(WRAPI.defaultUrl).toBe("http://127.0.0.1:8787");
+		expect(WRAPI.urlEnv).toBe("WRAPI_BASE_URL");
+		expect(normalizeServerUrl("http://127.0.0.1:8787/v1/")).toBe("http://127.0.0.1:8787");
 	});
 });
 

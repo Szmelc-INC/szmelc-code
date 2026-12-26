@@ -3,7 +3,7 @@
 // Lists every secret-looking variable (full NAME always shown, VALUE always
 // masked), auto-classifies providers (Z.ai/GLM, DeepSeek, Qwen, OpenRouter,
 // …), and imports chosen entries into ~/.szmelc/secrets.env (chmod 600).
-// bin/szmelc sources that store before starting the engines and the router,
+// bin/szmelc-code sources that store before starting the engines and the router,
 // so an imported DEEPSEEK_API_KEY or DASHSCOPE_API_KEY attaches itself to
 // szmelc-router's sources at the next start. Manual add/remove included.
 
@@ -19,7 +19,7 @@ import {
   removeSecret,
   secretsStorePath,
   type DiscoveredSecret,
-} from '../../utils/szmelc/szmelcSecrets.js'
+} from '../../utils/szmelc-code/szmelcSecrets.js'
 
 type Mode =
   | { kind: 'list' }
@@ -103,7 +103,7 @@ function SecretsManager({ onDone }: { onDone: LocalJSXCommandOnDone }) {
     <Pane title={`Secrets (${importedCount} imported → ${secretsStorePath()})`}>
       <Text dimColor>
         Values are masked (first/last chars only). Imported keys are sourced by
-        bin/szmelc and attach to szmelc-router's sources by variable name.
+        bin/szmelc-code and attach to szmelc-router's sources by variable name.
       </Text>
       <Select<string>
         options={options}

@@ -1,4 +1,4 @@
-// Agents a session can delegate to: Claude Code style markdown agents, other szmelc profiles, and other harnesses' CLIs.
+// Agents a session can delegate to: Claude Code style markdown agents, other szmelc-code profiles, and other harnesses' CLIs.
 import { accessSync, constants, readdirSync, readFileSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
 import { CONFIG_DIR_NAME, getActiveProfile } from "../config.ts";
@@ -7,18 +7,18 @@ import { readCompatConfig, resolveCompatPaths } from "./compat-config.ts";
 import { readProfileManifest } from "./profile-manifest.ts";
 import { listProfiles } from "./profiles.ts";
 
-/** An agent: either a child szmelc process or another harness's CLI. */
+/** An agent: either a child szmelc-code process or another harness's CLI. */
 export interface SubagentDefinition {
 	name: string;
 	description: string;
 	kind: "szmelc" | "external";
-	/** szmelc agents: the profile the child runs with; undefined means the current profile and model. */
+	/** szmelc-code agents: the profile the child runs with; undefined means the current profile and model. */
 	profile?: string;
-	/** szmelc agents: instructions appended to the child's system prompt. */
+	/** szmelc-code agents: instructions appended to the child's system prompt. */
 	systemPrompt?: string;
-	/** szmelc agents: pi tool names; undefined means the profile's tools. */
+	/** szmelc-code agents: pi tool names; undefined means the profile's tools. */
 	tools?: string[];
-	/** szmelc agents: `provider/model`. */
+	/** szmelc-code agents: `provider/model`. */
 	model?: string;
 	/** External agents: the command and arguments, with `{prompt}` where the task goes. */
 	command?: string[];
@@ -42,7 +42,7 @@ export const HARNESS_AGENTS: Readonly<Record<string, { description: string; comm
 
 export const GENERAL_PURPOSE_AGENT: SubagentDefinition = {
 	name: "general-purpose",
-	description: "A szmelc agent with the current profile, model and tools, for searches and independent subtasks",
+	description: "A szmelc-code agent with the current profile, model and tools, for searches and independent subtasks",
 	kind: "szmelc",
 	source: "built-in",
 };
@@ -82,7 +82,7 @@ export function listSubagents(agentDir: string, cwd: string, projectTrusted: boo
 			if (profile.name === current) continue;
 			agents.push({
 				name: `profile:${profile.name}`,
-				description: `szmelc with the ${profile.name} profile${profile.description ? `: ${profile.description}` : ""}`,
+				description: `szmelc-code with the ${profile.name} profile${profile.description ? `: ${profile.description}` : ""}`,
 				kind: "szmelc",
 				profile: profile.name,
 				source: profile.dir,

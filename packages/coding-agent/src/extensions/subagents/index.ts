@@ -1,6 +1,6 @@
 /**
  * The `subagent` tool: delegate a task to another agent that works on its own and returns one report.
- * Agents are child szmelc processes (general-purpose, Claude Code style `agents/*.md`, other profiles)
+ * Agents are child szmelc-code processes (general-purpose, Claude Code style `agents/*.md`, other profiles)
  * or other harnesses' CLIs (codex, gemini, opencode, ...) that profile.json `subagents.external`
  * enables. Its input matches Claude Code's Task tool, so hooks and rules for `Task` apply. The CLI
  * loads it as a built-in extension.
@@ -74,7 +74,7 @@ interface AgentReport {
 	toolCalls: number;
 }
 
-/** Run a child szmelc in JSON mode and return its last assistant message. */
+/** Run a child szmelc-code in JSON mode and return its last assistant message. */
 function runSzmelcAgent(
 	agent: SubagentDefinition,
 	prompt: string,

@@ -1,0 +1,439 @@
+#!/usr/bin/env bash
+# szmelc-code — unified dispatcher for the szmelc-code monorepo.
+#
+#   szmelc-code [args...]            pi engine (default; profiles, local-first
+#                                     models, WRAPI web AIs as models)
+#   szmelc-code --cc [args...]        CC engine (optional; Claude-Code-derived,
+#                                     only when the tree carries cc-engine)
+#   szmelc-code --with-router ...    run the CC engine through szmelc-router
+#   szmelc-code --preset glm|wrapi|deepseek|qwen|openrouter|ollama|auto
+#                               wire the engine to a model source (AMALGAM);
+#                               with the default pi engine the wrapi/ollama/auto
+#                               presets map straight onto its model ids
+#   szmelc-code models               list router models + presets
+#   szmelc-code router <cmd>         manage the szmelc-router daemon
+#   szmelc-code mcp <cmd>            Agent Skills MCP registry: list | add | remove
+#   szmelc agent <verb> […]     forward to the Szmelc Core manager (toolkit verbs)
+#
+# Put it on PATH with a symlink:
+#   ln -s "$(pwd)/bin/szmelc-code" ~/.local/bin/szmelc-code
+set -euo pipefail
+
+# Resolve symlinks so ROOT is the checkout, not the directory holding the link.
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
+# The path the user typed (often a symlink on PATH); `szmelc-code update` repoints it at the release launcher.
+export SZMELC_LAUNCHER="${SZMELC_LAUNCHER:-${BASH_SOURCE[0]}}"
+
+CC_ENGINE="$ROOT/cc-engine"
+PI_ENGINE="$ROOT/packages/coding-agent"
+ROUTER_SRC="$ROOT/szmelc-router"
+# A prebuilt sibling binary (packaged installs) wins over the build-cache path.
+if [ -z "${SZMELC_ROUTER_BIN:-}" ] && [ -x "$ROOT/bin/szmelc-router" ]; then
+  ROUTER_BIN="$ROOT/bin/szmelc-router"
+else
+  ROUTER_BIN="${SZMELC_ROUTER_BIN:-$HOME/.cache/szmelc-code/bin/szmelc-router}"
+fi
+# 8788, not WRAPI's 8787: both are localhost daemons, and the router must
+# neither fight WRAPI for the port nor mistake WRAPI's /health for its own.
+ROUTER_URL="${SZMELC_ROUTER_URL:-http://127.0.0.1:8788}"
+WRAPI_URL="${WRAPI_BASE_URL:-http://127.0.0.1:8787}"
+WRAPI_URL="${WRAPI_URL%/v1}"
+ROUTER_PID="$HOME/.cache/szmelc-code/router.pid"
+ROUTER_LOG="$HOME/.cache/szmelc-code/router.log"
+
+# Source the user's szmelc-code secret store (/secrets writes it): every key
+# below becomes live for the engines and for szmelc-router's key_env lookups.
+SECRETS_STORE="$HOME/.szmelc-code/secrets.env"
+if [ -f "$SECRETS_STORE" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$SECRETS_STORE"
+  set +a
+fi
+
+note() { printf 'szmelc-code: %s\n' "$*" >&2; }
+die()  { printf 'szmelc-code: %s\n' "$*" >&2; exit 1; }
+
+ensure_dir() { mkdir -p "$1"; }
+
+# ── router management ────────────────────────────────────────────────────────
+
+router_running() {
+  [ -f "$ROUTER_PID" ] && kill -0 "$(cat "$ROUTER_PID")" 2>/dev/null
+}
+
+build_router() {
+  command -v go >/dev/null 2>&1 || die "go is required to build szmelc-router (install go, or set SZMELC_ROUTER_BIN to a prebuilt binary)"
+  ensure_dir "$(dirname "$ROUTER_BIN")"
+  note "building szmelc-router -> $ROUTER_BIN"
+  (cd "$ROUTER_SRC" && go build -o "$ROUTER_BIN" ./cmd/szmelc-router) || die "router build failed"
+}
+
+router_health() {
+  # Ask something only the router answers: WRAPI on 127.0.0.1:8787 serves
+  # a /health too, and a healthy check must not mistake it for the router.
+  curl -fsS --max-time 2 "$ROUTER_URL/v1/route" >/dev/null 2>&1
+}
+
+wrapi_health() {
+  curl -fsS --max-time 3 "$WRAPI_URL/health" >/dev/null 2>&1
+}
+
+router_start() {
+  # The health check is the real signal: a stale pid file may belong to a
+  # router serving a different SZMELC_ROUTER_URL.
+  if router_health; then
+    note "router already running at $ROUTER_URL"
+    return 0
+  fi
+  if router_running; then
+    note "pid file points at a router that is not serving $ROUTER_URL; restarting"
+    router_stop
+  fi
+  [ -x "$ROUTER_BIN" ] || build_router
+  ensure_dir "$(dirname "$ROUTER_LOG")"
+  note "starting szmelc-router at $ROUTER_URL (log: $ROUTER_LOG)"
+  (
+    cd "$ROUTER_SRC"
+    nohup "$ROUTER_BIN" serve --host 127.0.0.1 --port "${ROUTER_URL##*:}" >>"$ROUTER_LOG" 2>&1 &
+    echo $! > "$ROUTER_PID"
+  )
+  for _ in $(seq 1 50); do
+    router_health && return 0
+    sleep 0.2
+  done
+  die "router did not become healthy; see $ROUTER_LOG"
+}
+
+router_stop() {
+  if router_running; then
+    kill "$(cat "$ROUTER_PID")" 2>/dev/null || true
+    rm -f "$ROUTER_PID"
+    note "router stopped"
+  else
+    note "router not running"
+  fi
+}
+
+router_cmd() {
+  case "${1:-}" in
+    start)  router_start ;;
+    stop)   router_stop ;;
+    status) if router_running; then note "router running (pid $(cat "$ROUTER_PID")) at $ROUTER_URL"; elif router_health; then note "router healthy at $ROUTER_URL (foreign process)"; else note "router not running"; fi ;;
+    url)    echo "$ROUTER_URL" ;;
+    config) ensure_dir "$HOME/.config/szmelc-code"; if [ ! -f "$HOME/.config/szmelc-code/config.yaml" ]; then [ -x "$ROUTER_BIN" ] || build_router; "$ROUTER_BIN" config init; fi ;;
+    logs)   if [ -f "$ROUTER_LOG" ]; then tail -n "${2:-50}" "$ROUTER_LOG"; else note "no log yet"; fi ;;
+    *)      die "usage: szmelc-code router start|stop|status|url|config|logs" ;;
+  esac
+}
+
+# ── Agent Skills MCP registry (~/.agents/mcp.json) ────────────────────────────
+# The file the CC engine reads at startup, the same one `wrapi harness add
+# szmelc-code` writes through the manager's `szmelc-code mcp` (Szmelc Core).
+
+MCP_FILE="$HOME/.agents/mcp.json"
+
+mcp_list() {
+  [ -f "$MCP_FILE" ] || { note "no MCP servers registered yet ($MCP_FILE)"; note "add one: szmelc-code mcp add NAME -- CMD ARGS…   wrapi: wrapi harness add szmelc-code"; return 0; }
+  node -e '
+    const fs = require("fs");
+    let d = {};
+    try { d = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; }
+    const s = d.mcpServers || {};
+    for (const k of Object.keys(s).sort()) {
+      const c = s[k].command || "?";
+      const a = Array.isArray(s[k].args) ? " " + s[k].args.join(" ") : "";
+      console.log("  " + k + "  " + c + a);
+    }
+    if (!Object.keys(s).length) console.log("szmelc-code: no MCP servers registered yet");
+  ' "$MCP_FILE"
+}
+
+mcp_add() { # NAME -- CMD ARGS…
+  [ $# -ge 2 ] || die "usage: szmelc-code mcp add NAME -- CMD ARGS…"
+  local name="$1"; shift
+  [ "${1:-}" = "--" ] && shift
+  [ $# -ge 1 ] || die "usage: szmelc-code mcp add NAME -- CMD ARGS…"
+  node -e '
+    const fs = require("fs"), path = require("path");
+    const [file, name, cmd, ...args] = process.argv.slice(1);
+    let d = {};
+    try { d = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; }
+    d.mcpServers ??= {};
+    if (d.mcpServers[name]) { console.error("szmelc-code: \"" + name + "\" is already registered — szmelc-code mcp remove " + name + " first"); process.exit(1); }
+    d.mcpServers[name] = args.length ? { command: cmd, args } : { command: cmd };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
+    console.log("szmelc-code: " + name + " registered (" + file + ")");
+  ' "$MCP_FILE" "$name" "$@"
+}
+
+mcp_remove() {
+  [ $# -eq 1 ] || die "usage: szmelc-code mcp remove NAME"
+  node -e '
+    const fs = require("fs");
+    const [file, name] = process.argv.slice(1);
+    let d = {};
+    try { d = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; }
+    if (!d.mcpServers || !d.mcpServers[name]) { console.error("szmelc-code: \"" + name + "\" is not registered"); process.exit(1); }
+    delete d.mcpServers[name];
+    fs.writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
+    console.log("szmelc-code: " + name + " removed");
+  ' "$MCP_FILE" "$1"
+}
+
+mcp_cmd() {
+  case "${1:-list}" in
+    list)   mcp_list ;;
+    add)    shift; mcp_add "$@" ;;
+    remove) shift; mcp_remove "$@" ;;
+    *)      die "usage: szmelc-code mcp [list|add|remove] …" ;;
+  esac
+}
+
+# ── agent: the Szmelc Core manager owns the toolkit verbs ────────────────────
+
+manager_bin() {
+  local self other
+  self="$(readlink -f "${BASH_SOURCE[0]}")" || return 1
+  # The manager is Szmelc Core, installed as `szmelc` — never this program.
+  if other="$(command -v szmelc)" && [ "$(readlink -f "$other")" != "$self" ]; then
+    printf '%s' "$other"; return 0
+  fi
+  if [ -x "$HOME/.local/bin/szmelc" ] && [ "$(readlink -f "$HOME/.local/bin/szmelc")" != "$self" ]; then
+    printf '%s' "$HOME/.local/bin/szmelc"; return 0
+  fi
+  return 1
+}
+
+agent_cmd() {
+  local mgr
+  if mgr="$(manager_bin)"; then
+    exec "$mgr" agent "$@"
+  fi
+  die "szmelc agent lives in Szmelc Core (github.com/Szmelc-INC/szmelc-core) — install the manager, then run szmelc agent again"
+}
+
+# ── engines ──────────────────────────────────────────────────────────────────
+
+# ensure_deps prepares the engines' dependencies when the tree has none —
+# a fresh git checkout, or an install that copied the source without
+# node_modules (Szmelc Core's "tree" install, a bare rsync). A tree shipped
+# complete (the PKGBUILD) skips this in one test. Set SZMELC_CODE_SKIP_DEPS=1
+# to manage dependencies yourself. The root npm install serves the default
+# pi engine; the bun part (cc-engine) only runs when the CC engine is
+# actually requested AND the tree carries it — packaged installs don't.
+ensure_deps() { # $1 = engine being started (pi | cc)
+  [ "${SZMELC_CODE_SKIP_DEPS:-0}" = "1" ] && return 0
+  # Sentinel written at the END of npm ci, so a half-finished one (interrupted
+  # install, empty node_modules dir) does not count as prepared.
+  if [ ! -e "$ROOT/node_modules/.package-lock.json" ]; then
+    command -v npm >/dev/null 2>&1 || die "npm is missing: this szmelc-code tree has no dependencies and npm is needed to fetch them (node_modules/), or set SZMELC_CODE_SKIP_DEPS=1"
+    note "preparing szmelc-code dependencies (first run in this tree; one-time)…"
+    ( cd "$ROOT" && npm ci --ignore-scripts && npm run hydrate:model-data ) || die "npm prepare failed — run it by hand in $ROOT, or set SZMELC_CODE_SKIP_DEPS=1"
+  fi
+  if [ "${1:-pi}" = "cc" ] && [ -d "$CC_ENGINE" ] && [ ! -d "$ROOT/cc-engine/node_modules/.bin" ]; then
+    if command -v bun >/dev/null 2>&1 || [ -x "$HOME/.bun/bin/bun" ]; then
+      BUN="$(command -v bun || echo "$HOME/.bun/bin/bun")"
+      ( cd "$ROOT/cc-engine" && "$BUN" install && "$BUN" run postinstall ) || die "bun prepare failed for cc-engine — run it by hand, or set SZMELC_CODE_SKIP_DEPS=1"
+    else
+      die "bun is required to prepare the CC engine (curl -fsSL https://bun.sh/install | bash) — or stay on the default pi engine"
+    fi
+  fi
+}
+
+run_cc_engine() {
+  # The CC engine is optional: the default install ships only the pi engine.
+  [ -d "$CC_ENGINE" ] || die "this szmelc-code tree has no cc-engine (it is optional since 2.3.0 — the pi engine is the default); clone the full repo for --cc, or drop the flag"
+  ensure_deps cc
+  command -v bun >/dev/null 2>&1 || [ -x "$HOME/.bun/bin/bun" ] && export PATH="$HOME/.bun/bin:$PATH"
+  command -v bun >/dev/null 2>&1 || die "bun is required for the CC engine (curl -fsSL https://bun.sh/install | bash)  — or stay on the default pi engine (drop --cc)"
+  if [ "${WITH_ROUTER:-0}" = "1" ]; then
+    router_start
+    export ANTHROPIC_BASE_URL="$ROUTER_URL"
+    export ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY:-szmelc-router}"
+    note "CC engine pointed at router: $ROUTER_URL"
+  fi
+  exec bun --preload "$CC_ENGINE/scripts/bun-plugin-shims.ts" \
+           --preload "$CC_ENGINE/src/shims/macro.ts" \
+           "$CC_ENGINE/src/entrypoints/cli.tsx" "$@"
+}
+
+# ── harness presets (docs/AMALGAM.md) ────────────────────────────────────────
+# Each preset wires the CC engine to a model source, ZCode-GLM style.
+#   glm       – Z.ai GLM Coding Plan, Anthropic protocol, direct (like ZCode)
+#   deepseek / qwen / openrouter / ollama – via szmelc-router
+#   auto      – first preset whose API key is present (default)
+
+preset_glm() {
+  command -v curl >/dev/null 2>&1 || true
+  [ -n "${ZAI_API_KEY:-}" ] || die "glm preset needs ZAI_API_KEY (Z.ai / GLM Coding Plan key)"
+  export ANTHROPIC_BASE_URL="https://api.z.ai/api/anthropic"
+  export ANTHROPIC_AUTH_TOKEN="$ZAI_API_KEY"
+  export ANTHROPIC_MODEL="${SZMELC_GLM_MODEL:-glm-4.6}"
+  unset ANTHROPIC_API_KEY
+  note "preset glm: $ANTHROPIC_BASE_URL model=$ANTHROPIC_MODEL"
+}
+
+preset_via_router() { # $1 = model id
+  router_start
+  export ANTHROPIC_BASE_URL="$ROUTER_URL"
+  export ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY:-szmelc-router}"
+  unset ANTHROPIC_AUTH_TOKEN
+  export ANTHROPIC_MODEL="$1"
+  note "preset: $ANTHROPIC_BASE_URL model=$ANTHROPIC_MODEL"
+}
+
+preset_deepseek() {
+  [ -n "${DEEPSEEK_API_KEY:-}" ] || die "deepseek preset needs DEEPSEEK_API_KEY"
+  preset_via_router "deepseek/deepseek-chat"
+}
+
+preset_qwen() {
+  [ -n "${QWEN_API_KEY:-}${DASHSCOPE_API_KEY:-}${MODELSCOPE_API_KEY:-}" ] \
+    || die "qwen preset needs QWEN_API_KEY or DASHSCOPE_API_KEY (or MODELSCOPE_API_KEY)"
+  preset_via_router "alibaba/qwen3-coder-plus"
+}
+
+preset_openrouter() {
+  [ -n "${OPENROUTER_API_KEY:-}" ] || die "openrouter preset needs OPENROUTER_API_KEY"
+  preset_via_router "${SZMELC_OPENROUTER_MODEL:-openrouter/deepseek/deepseek-r1:free}"
+}
+
+preset_ollama() {
+  router_start
+  local model
+  model="$(curl -fsS --max-time 5 http://127.0.0.1:11434/api/tags 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(j.models?.[0]?.name||"")}catch{console.log("")}}')" || true
+  if [ -n "$model" ]; then
+    preset_via_router "ollama/$model"
+  else
+    preset_via_router "ollama/llama3.2:3b"
+    note "warning: Ollama not reachable; defaulting to ollama/llama3.2:3b"
+  fi
+}
+
+preset_wrapi() {
+  wrapi_health || die "wrapi is not answering at $WRAPI_URL — start it with: wrapi daemon start (then wrapi harness add szmelc-code connects its tools)"
+  preset_via_router "wrapi/${SZMELC_WRAPI_MODEL:-auto}"
+}
+
+preset_auto() {
+  if [ -n "${ZAI_API_KEY:-}" ]; then preset_glm;
+  elif wrapi_health; then preset_wrapi;
+  elif [ -n "${DEEPSEEK_API_KEY:-}" ]; then preset_deepseek;
+  elif [ -n "${QWEN_API_KEY:-}${DASHSCOPE_API_KEY:-}" ]; then preset_qwen;
+  elif [ -n "${OPENROUTER_API_KEY:-}" ]; then preset_openrouter;
+  else preset_ollama; fi
+}
+
+models_cmd() {
+  if wrapi_health; then
+    echo "WRAPI drivers ($WRAPI_URL) — pi models wrapi/<id>, plus wrapi/auto and wrapi/pool:"
+    curl -fsS --max-time 10 "$WRAPI_URL/v1/models" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);(j.data||[]).forEach(m=>console.log("  "+m.id))}catch{console.log("  (parse error)")}})'
+  else
+    echo "wrapi not running — start it with: wrapi daemon start   (models then: wrapi/auto, wrapi/pool, wrapi/<driver>)"
+  fi
+  echo
+  [ -x "$ROUTER_BIN" ] || build_router
+  if router_health; then
+    echo "szmelc-router models ($ROUTER_URL):"
+    curl -fsS --max-time 10 "$ROUTER_URL/v1/models" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);(j.data||[]).forEach(m=>console.log("  "+m.id))}catch{console.log("  (parse error)")}})'
+  else
+    echo "router not running — start it with: szmelc-code router start"
+  fi
+  echo
+  echo "presets: glm wrapi deepseek qwen openrouter ollama auto   (szmelc-code --preset <name>)"
+}
+
+
+run_pi_engine() {
+  ensure_deps pi
+  # --import takes a module specifier, so pass the resolver as a file URL (raw paths break on #, ?, %).
+  RESOLVER_URL="$(node -p 'require("node:url").pathToFileURL(process.argv[1]).href' "$PI_ENGINE/src/experimental/source-resolver.ts")"
+  exec node --import "$RESOLVER_URL" "$PI_ENGINE/src/cli.ts" "$@"
+}
+
+# ── dispatcher arg parsing ───────────────────────────────────────────────────
+
+# pi is the default engine (since 2.3.0): local-first, profiles, WRAPI web
+# AIs as models. --cc opts into the optional Claude-Code-derived engine.
+ENGINE="pi"
+PRESET=""
+WITH_ROUTER=0
+ARGS=()
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --pi)          ENGINE="pi"; shift ;;
+    --cc)          ENGINE="cc"; shift ;;
+    --with-router) WITH_ROUTER=1; shift ;;
+    router)        shift; router_cmd "$@"; exit $? ;;
+    mcp)           shift; mcp_cmd "$@"; exit $? ;;
+    agent|agents)  shift; agent_cmd "$@"; exit $? ;;
+    --preset)      shift; PRESET="${1:-}"; shift ;;
+    --preset=*)    PRESET="${1#--preset=}"; shift ;;
+    models)        shift; models_cmd; exit 0 ;;
+    --)            shift; ARGS+=("$@"); break ;;
+    *)             ARGS+=("$1"); shift ;;
+  esac
+done
+
+export WITH_ROUTER
+
+# Apply the preset. The CC engine takes Anthropic-protocol env; the default
+# pi engine takes model ids — wrapi/ollama/auto map straight onto them (the
+# wrapi preset honors SZMELC_WRAPI_MODEL: auto, pool or any driver id), the
+# keyed presets (glm/deepseek/qwen/openrouter) belong to --cc.
+preset_pi_ollama() {
+  local model
+  model="$(curl -fsS --max-time 5 http://127.0.0.1:11434/api/tags 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(j.models?.[0]?.name||"")}catch{console.log("")}})' || true)"
+  if [ -n "$model" ]; then
+    ARGS+=(--model "ollama/$model")
+    note "preset ollama: ollama/$model"
+  else
+    ARGS+=(--model "ollama/llama3.2:3b")
+    note "warning: Ollama not reachable; defaulting to ollama/llama3.2:3b"
+  fi
+}
+
+if [ -n "${PRESET:-}" ]; then
+  if [ "$ENGINE" = "cc" ]; then
+    case "$PRESET" in
+      glm)        preset_glm ;;
+      wrapi)      preset_wrapi ;;
+      deepseek)   preset_deepseek ;;
+      qwen)       preset_qwen ;;
+      openrouter) preset_openrouter ;;
+      ollama)     preset_ollama ;;
+      auto)       preset_auto ;;
+      *)          die "unknown preset '$PRESET' (glm wrapi deepseek qwen openrouter ollama auto)" ;;
+    esac
+  else
+    case "$PRESET" in
+      wrapi)
+        wrapi_health || die "wrapi is not answering at $WRAPI_URL — start it with: wrapi daemon start (then wrapi harness add szmelc-code connects its tools)"
+        ARGS+=(--model "wrapi/${SZMELC_WRAPI_MODEL:-auto}")
+        note "preset wrapi: wrapi/${SZMELC_WRAPI_MODEL:-auto} (drivers + auto/pool — szmelc-code models lists them)"
+        ;;
+      ollama)     preset_pi_ollama ;;
+      auto)
+        if wrapi_health; then
+          ARGS+=(--model "wrapi/${SZMELC_WRAPI_MODEL:-auto}")
+          note "preset auto: wrapi is up → wrapi/${SZMELC_WRAPI_MODEL:-auto}"
+        else
+          preset_pi_ollama
+        fi
+        ;;
+      glm|deepseek|qwen|openrouter)
+        die "the '$PRESET' preset wires the CC engine (--cc); the pi engine takes providers from its profiles (~/.szmelc) — or use the wrapi/ollama presets"
+        ;;
+      *)          die "unknown preset '$PRESET' (glm wrapi deepseek qwen openrouter ollama auto)" ;;
+    esac
+  fi
+fi
+
+case "$ENGINE" in
+  cc) run_cc_engine "${ARGS[@]+"${ARGS[@]}"}" ;;
+  pi) run_pi_engine "${ARGS[@]+"${ARGS[@]}"}" ;;
+esac
