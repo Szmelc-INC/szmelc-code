@@ -254,6 +254,29 @@ export function projectEdits(
 	});
 }
 
+/**
+ * Raw messages that rolling compaction dropped from context since the last full compaction, oldest first.
+ * The ledger folds them too, so rolled work still counts as done and as progress.
+ */
+export function rolledMessages(branchEntries: SessionEntry[]): AgentMessage[] {
+	let start = 0;
+	for (let i = branchEntries.length - 1; i >= 0; i--) {
+		if (branchEntries[i].type === "compaction") {
+			start = i + 1;
+			break;
+		}
+	}
+	const dropped = new Set<string>();
+	for (const entry of branchEntries.slice(start)) {
+		if (entry.type === "context_edit" && entry.replacement === null) dropped.add(entry.targetId);
+	}
+	const messages: AgentMessage[] = [];
+	for (const entry of branchEntries) {
+		if (dropped.has(entry.id) && entry.type === "message") messages.push(entry.message);
+	}
+	return messages;
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Serialization for the summarizer, and the extractive fallback line
 // ---------------------------------------------------------------------------------------------------------

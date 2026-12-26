@@ -22,6 +22,7 @@ import {
 	RollingCompactor,
 	readMemoryForReinjection,
 	resolveRollingConfig,
+	rolledMessages,
 } from "./rolling.ts";
 import { createModelSummarizer } from "./rolling-summarizer.ts";
 
@@ -128,7 +129,11 @@ export function createContextLedgerExtension(): ExtensionFactory {
 			const { preparation } = event;
 			const ledger = foldLedger({
 				branchEntries: event.branchEntries,
-				messages: [...preparation.messagesToSummarize, ...preparation.turnPrefixMessages],
+				messages: [
+					...rolledMessages(event.branchEntries),
+					...preparation.messagesToSummarize,
+					...preparation.turnPrefixMessages,
+				],
 				previousSummary: preparation.previousSummary,
 				note: event.customInstructions,
 			});

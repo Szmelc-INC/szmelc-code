@@ -21,6 +21,7 @@ import {
 	type RollingConfig,
 	readMemoryForReinjection,
 	resolveRollingConfig,
+	rolledMessages,
 	type SummaryRequest,
 	spanStillApplies,
 } from "../src/extensions/context-ledger/rolling.ts";
@@ -369,5 +370,21 @@ describe("summarizer helpers", () => {
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("rolledMessages", () => {
+	it("returns the raw messages rolled away since the last full compaction", () => {
+		const [old, kept, rolled] = [user(5, "o"), user(5, "k"), user(5, "r")].map((e) => e.sourceEntry);
+		const edit = (targetId: string, n: number): SessionEntry => ({
+			type: "context_edit",
+			id: `x${n}`,
+			parentId: null,
+			timestamp: new Date(0).toISOString(),
+			targetId,
+			replacement: null,
+		});
+		const branch = [old, edit(old.id, 1), compaction().sourceEntry, kept, rolled, edit(rolled.id, 2)];
+		expect(rolledMessages(branch)).toEqual([rolled.type === "message" && rolled.message]);
 	});
 });

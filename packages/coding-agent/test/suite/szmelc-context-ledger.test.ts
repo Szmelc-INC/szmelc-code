@@ -206,7 +206,9 @@ describe("context-ledger extension", () => {
 		);
 		const requests: string[] = [];
 		const steps = Array.from({ length: 8 }, (_, i) =>
-			fauxAssistantMessage(fauxToolCall("bash", { command: `step ${i}` }), { stopReason: "toolUse" }),
+			fauxAssistantMessage(fauxToolCall("bash", { command: i === 0 ? "npm test" : `step ${i}` }), {
+				stopReason: "toolUse",
+			}),
 		);
 		harness.setResponses([
 			...steps,
@@ -223,7 +225,7 @@ describe("context-ledger extension", () => {
 		// The goal stays verbatim in front of the lines; the oldest steps are gone from the request.
 		expect(requests[0]).toContain("Run the eight steps.");
 		expect(requests[0]).toContain(ROLLING_PREFIX);
-		expect(requests[0]).not.toContain("step 0: ooo");
+		expect(requests[0]).not.toContain("npm test: ooo");
 		expect(requests[0]).toContain("step 7: ooo");
 
 		const memory = join(harness.tempDir, `${harness.sessionManager.getSessionId()}.session.md`);
@@ -232,15 +234,17 @@ describe("context-ledger extension", () => {
 			.split("\n")
 			.filter((line) => line.startsWith("- "));
 		expect(lines.length).toBeGreaterThan(0);
-		expect(lines[0]).toMatch(/^- \S+Z \[short \d+\.\dk@\d+\.\dk \S+\.\.\S+ n=\d+ extract\] .*\$ step 0/);
+		expect(lines[0]).toMatch(/^- \S+Z \[short \d+\.\dk@\d+\.\dk \S+\.\.\S+ n=\d+ extract\] .*\$ npm test/);
 
-		await harness.session.compact();
+		const compacted = await harness.session.compact();
+		// The rolled-away check still counts in the ledger.
+		expect((compacted.details as Ledger).done).toContain("passed: `npm test`");
 
 		const reinjected = harness.sessionManager
 			.getBranch()
 			.filter((entry) => entry.type === "custom_message" && entry.customType === "rolling-memory");
 		expect(reinjected).toHaveLength(1);
 		expect(JSON.stringify(reinjected[0])).toContain(MEMORY_PREFIX);
-		expect(JSON.stringify(harness.session.messages)).toContain("$ step 0");
+		expect(JSON.stringify(harness.session.messages)).toContain("$ npm test");
 	});
 });
