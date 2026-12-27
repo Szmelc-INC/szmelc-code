@@ -55,6 +55,12 @@ type Config struct {
 	// LiveState is what Load found out about FreeLLMAPI live (nil when
 	// it was not checked). Never written to a config file.
 	LiveState *live.State `yaml:"-" json:"-"`
+	// Secrets points at an external secret store (keyring, pass, …) the
+	// keys are read from at startup; nothing is copied to disk.
+	Secrets SecretsConfig `yaml:"secrets,omitempty"`
+	// SecretsState is what Load found in the store (names only, nil when
+	// no store is configured). Never written to a config file.
+	SecretsState *SecretsState `yaml:"-" json:"-"`
 }
 
 // Limits is a provider quota as the user declares it. Zero = unknown.
@@ -96,6 +102,22 @@ type Provider struct {
 	Weight  int    `yaml:"weight,omitempty"`
 	Header  string `yaml:"header,omitempty"`
 	Notes   string `yaml:"notes,omitempty"`
+	// Headers are extra request headers sent on every call to this
+	// provider (e.g. X-Szmelc-Hop for the WrAPI loop guard).
+	Headers map[string]string `yaml:"headers,omitempty"`
+	// Proxy routes this provider's HTTP traffic through one proxy
+	// (http, https, socks5 or socks5h URL), e.g. a SilkRouter relay at
+	// socks5://127.0.0.1:18080. Empty: HTTPS_PROXY/NO_PROXY from the env.
+	Proxy string `yaml:"proxy,omitempty"`
+	// TimeoutS is this provider's per-request timeout in seconds (0: the
+	// server default). Slow sources — a web-AI sidecar whose answers take
+	// 10–90 s, chains longer — set it so they are not cut at a default
+	// sized for plain APIs.
+	TimeoutS int `yaml:"timeout_s,omitempty"`
+	// CooldownMaxS caps every cooldown this provider gets, in seconds (0:
+	// no cap). A source that reports its own hiccups as 4xx/5xx would
+	// otherwise be cooled for the long default (an hour) by one failure.
+	CooldownMaxS int `yaml:"cooldown_max_s,omitempty"`
 	// Limits optionally declares this provider's quota (see Config.Limits).
 	Limits *Limits `yaml:"limits,omitempty"`
 	// External-plugin fields (used when Kind==plugin)
@@ -127,7 +149,7 @@ type ServerConfig struct {
 	UsageMaxBytes int64 `yaml:"usage_max_bytes,omitempty"`
 	UsageKeep     int   `yaml:"usage_keep,omitempty"`
 	// MiddlewareOff lists disabled default middlewares by name:
-	// "logging" | "cors" | "auth" | "ratelimit" | "usage".
+	// "logging" | "hop" | "cors" | "auth" | "ratelimit" | "usage".
 	MiddlewareOff []string `yaml:"middleware_off,omitempty"`
 }
 
@@ -210,6 +232,9 @@ func Load(explicitPath string) (*Config, error) {
 		base = merge(base, user)
 	}
 
+	// Layer 2b: secret store (fills unset key env vars, env wins)
+	applySecrets(base)
+
 	// Layer 3: env overlay
 	base = applyEnv(base)
 	if v := os.Getenv("FREELLM_TASK_MODE"); v != "" {
@@ -257,7 +282,7 @@ func loadDefaults() (*Config, error) {
 		Providers: providersRaw.Providers,
 		Server: ServerConfig{
 			Host: "0.0.0.0",
-			Port: 8787,
+			Port: 8788,
 			Auth: AuthConfig{Mode: "none"},
 		},
 		Policies: PolicyConfig{
@@ -446,6 +471,7 @@ func merge(base, overlay *Config) *Config {
 	}
 	out.Control = base.Control.Merge(overlay.Control)
 	out.Live = mergeLive(base.Live, overlay.Live)
+	out.Secrets = mergeSecrets(base.Secrets, overlay.Secrets)
 
 	return &out
 }
@@ -532,6 +558,14 @@ func (c *Config) Validate() error {
 		// Weight bounds
 		if p.Weight < 0 || p.Weight > 10_000 {
 			problems = append(problems, fmt.Sprintf("provider %q: weight %d outside 0..10000", p.Name, p.Weight))
+		}
+
+		// Proxy must be a URL Go's HTTP client can dial through.
+		if p.Proxy != "" {
+			if u, perr := url.Parse(p.Proxy); perr != nil || u.Host == "" ||
+				(u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5" && u.Scheme != "socks5h") {
+				problems = append(problems, fmt.Sprintf("provider %q: proxy %q must be an http, https, socks5 or socks5h URL", p.Name, p.Proxy))
+			}
 		}
 
 		// MaxParallel bounds

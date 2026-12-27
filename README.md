@@ -32,12 +32,12 @@ npm install --ignore-scripts          # pi engine deps
 npm run hydrate:model-data            # pi engine model catalog
 bun install --cwd cc-engine           # OPTIONAL: CC engine deps (also regenerates its stubs)
 ln -s "$PWD/bin/szmelc-code" ~/.local/bin/szmelc-code   # or any other directory on your PATH
-szmelc-code --version                      # 2.4.0 (szmelc code)  <- pi engine, the default
+szmelc-code --version                      # 2.5.0 (szmelc code)  <- pi engine, the default
 ```
 
 - `bin/szmelc-code` is the dispatcher: `szmelc-code` runs the pi engine, `szmelc-code --cc` the optional CC engine (only in a full git checkout — packaged installs carry pi only), `szmelc-code router start|stop|status` manages the gateway daemon (port 8788 — 8787 belongs to WRAPI, and the health check asks `/v1/route` so the two are never confused), `szmelc-code --with-router` chains CC engine → router → your local/free models, `szmelc-code --preset glm|wrapi|router|deepseek|qwen|openrouter|ollama|auto` wires a model source (`router` = szmelc-router at `$SZMELC_ROUTER_URL`, the stack's one endpoint: the pi engine lists its route aliases and `wrapi/auto` under the `szmelc-router` provider) (with the default pi engine the `wrapi`/`ollama`/`auto` presets map straight onto pi model ids: `--preset wrapi` = `--model wrapi/auto`, and `SZMELC_WRAPI_MODEL=pool` or any driver id picks another), `szmelc-code models` lists the WRAPI drivers and the router catalog, `szmelc mcp` manages the Agent Skills MCP registry (`~/.agents/mcp.json`), and `szmelc agent …` forwards to the Szmelc Core manager's toolkit verbs.
 - Neither engine has a build step; the launcher resolves symlinks, so the link above works from any directory.
-- The pi engine is the monorepo's version carrier (2.4.0); the optional CC engine keeps its own numbering (2.2.1).
+- The pi engine is the monorepo's version carrier (2.5.0); the optional CC engine keeps its own numbering (2.2.1).
 
 To update, pull and refresh in the checkout:
 

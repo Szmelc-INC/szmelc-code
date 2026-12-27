@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Szmelc-INC/szmelc-router/internal/config"
+	"github.com/Szmelc-INC/szmelc-router/internal/core"
 )
 
 // Middleware wraps an http.Handler. The pipeline is an ordered list;
@@ -132,7 +133,7 @@ func corsmw(next http.Handler) http.Handler {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID, X-Freellm-Task, X-Freellm-Task-Mode, X-Freellm-Session, X-Freellm-Profile, X-Freellm-Fallback, X-Freellm-Forever, X-Freellm-Max-Attempts, X-Freellm-Tags")
-		w.Header().Set("Access-Control-Expose-Headers", "X-Freellm-Routed-Via, X-Freellm-Task, X-Freellm-Task-Reason, X-Freellm-Request-Id, X-Freellm-Session, X-Freellm-Attempts")
+		w.Header().Set("Access-Control-Expose-Headers", "X-Freellm-Routed-Via, X-Freellm-Task, X-Freellm-Task-Reason, X-Freellm-Request-Id, X-Freellm-Session, X-Freellm-Attempts, X-Freellm-Fallback-Reason")
 		w.Header().Set("Access-Control-Max-Age", "86400")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -447,6 +448,7 @@ func defaultMiddleware(
 		{"requestid", requestIDmw},
 		{"bodylimit", bodyLimitmw(maxBody)},
 		{"logging", loggingmw(logger)},
+		{"hop", hopmw},
 		{"cors", corsmw},
 		{"auth", authmw(authCfg)},
 		{"ratelimit", ratelimitmw(tb)},
@@ -484,4 +486,48 @@ func BuildChain(
 		chain = mws[i].mw(chain)
 	}
 	return chain
+}
+
+// ---------------------------------------------------------------------------
+// hop (loop guard between Szmelc routers: szmelc-router <-> WrAPI)
+// ---------------------------------------------------------------------------
+
+// HopHeader lists the Szmelc routing layers a request already went through
+// (comma-separated names). Providers that call back into such a layer send
+// it, e.g. the wrapi provider sends "szmelc-router".
+const HopHeader = core.HopHeader
+
+// HopName is this router's name in HopHeader.
+const HopName = "szmelc-router"
+
+// hopmw refuses a request that already passed through a szmelc-router: it
+// would loop (router -> WrAPI -> router, or a router pointed at itself).
+func hopmw(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hopSeen(r.Header.Values(HopHeader), HopName) {
+			writeOAError(w, http.StatusLoopDetected,
+				"request already passed through szmelc-router ("+HopHeader+"); refusing to loop",
+				"invalid_request_error", HopHeader)
+			return
+		}
+		// Providers that are Szmelc layers themselves (the wrapi entry)
+		// hand these hops on with their own, so WrAPI -> router -> WrAPI
+		// is refused by WrAPI instead of going round.
+		if hops := core.ParseHops(r.Header.Values(HopHeader)); len(hops) > 0 {
+			r = r.WithContext(core.WithHops(r.Context(), hops))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// hopSeen reports whether name is one of the comma-separated hops.
+func hopSeen(values []string, name string) bool {
+	for _, v := range values {
+		for _, h := range strings.Split(v, ",") {
+			if strings.EqualFold(strings.TrimSpace(h), name) {
+				return true
+			}
+		}
+	}
+	return false
 }
