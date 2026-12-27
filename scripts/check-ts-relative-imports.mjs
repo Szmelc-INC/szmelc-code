@@ -12,7 +12,8 @@ import {
 } from "typescript/unstable/ast/is";
 import { API } from "typescript/unstable/sync";
 
-const ignoredDirectories = new Set([".git", "coverage", "dist", "node_modules"]);
+// cc-engine is a separate engine outside the workspaces, with its own lockfile and conventions.
+const ignoredDirectories = new Set([".git", "cc-engine", "coverage", "dist", "node_modules"]);
 const files = [];
 
 function collectTypescriptFiles(directory) {

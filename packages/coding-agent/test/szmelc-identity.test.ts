@@ -52,7 +52,7 @@ describe("Szmelc identity in profiles", () => {
 	});
 
 	it("a profile made from the default template has the identity", () => {
-		const dir = createProfile("mine");
+		const dir = createProfile("mine", undefined);
 		expect(existsSync(join(dir, "SOUL.md"))).toBe(true);
 		const policy = getContextFilePolicy(dir);
 		expect(policy.mode).toBe("all");

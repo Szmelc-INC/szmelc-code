@@ -96,7 +96,9 @@ export function createClaudeCodeExtension(): ExtensionFactory {
 					reason: `Permission required (${decision.reason}). Allow it with the permissions.allow rule "${suggestRule(call, ctx.cwd)}", or run with --permission-mode bypassPermissions.`,
 				};
 			}
-			await run(ctx, "Notification", undefined, { message: `szmelc-code needs your permission to use ${call.name}` });
+			await run(ctx, "Notification", undefined, {
+				message: `szmelc-code needs your permission to use ${call.name}`,
+			});
 			const rule = suggestRule(call, ctx.cwd);
 			const editTool = FILE_EDIT_TOOLS.has(call.name);
 			const options = [

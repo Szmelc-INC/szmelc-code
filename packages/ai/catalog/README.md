@@ -42,6 +42,12 @@ export default defineProvider({
 
 `modelsDevModels()` keeps tool-capable chat models and maps names, input modalities, costs (including context tiers), and limits. Use its `include` and `map` options for provider-specific filtering and fields. Prefer fixing wrong upstream data in models.dev; keep local corrections small and say why they exist.
 
+## Test data
+
+Tests name concrete models, and upstream adds and retires models every week. So CI does not test against live data: it hydrates the frozen catalog `test/model-catalog.json.gz` with `npm run hydrate:test-model-data`, then runs `npm run build:offline`. Do the same locally before `npm test`. Releases and packages still fetch the live catalog.
+
+The frozen catalog is pi.dev revision `sha256-175c0d73533fad08fdd1554932a4993c37564d2a2ea084cbcc2126772fbf906f` (2026-11-09, the closest one to the imported code) with two entries put back to the state the tests describe: Fireworks `nemotron-3-ultra` kept, `glm-5.3` removed from `qwen-token-plan-individual`. When a test needs newer models, replace the file with a newer revision (`https://pi.dev/api/models/revisions/<revision>?types=chat,image,classifier`, gzipped) and update the tests in the same change.
+
 ## Checking changes
 
 `npm run diff:model-catalog -- [provider ...]` from the repository root generates the catalog at `HEAD` and in the worktree and prints the JSON differences.
