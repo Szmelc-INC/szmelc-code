@@ -165,7 +165,7 @@ stdenv.mkDerivation {
     description = packageJson.description;
     homepage = "https://pi.dev";
     license = lib.licenses.mit;
-    mainProgram = "pi";
+    mainProgram = "szmelc-code";
     platforms = [
       "aarch64-darwin"
       "aarch64-linux"

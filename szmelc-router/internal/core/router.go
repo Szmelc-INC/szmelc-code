@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 	"time"
@@ -69,6 +70,9 @@ type RouteResult struct {
 	FullText string      // full text (accumulated from TextSink)
 	Attempts int         // upstream calls made (including failed ones)
 	Trail    []string    // entries skipped or failed before Via served
+	// Fallback is why Via is not the route's own answer: "declined" when
+	// the route's answer was a refusal and the local model answered.
+	Fallback string
 }
 
 // Route resolves the chain and walks it in order, returning the first
@@ -250,8 +254,25 @@ func (r *Router) Route(ctx context.Context, sel ModelSelector, req *ChatRequest,
 				r.onErr(via, err)
 			}
 
+			// 508 Loop Detected: the upstream is a Szmelc layer this request
+			// already went through. That says nothing about its health: no
+			// cooldown, no retry, on to the next entry.
+			if isUp && ue.Status == http.StatusLoopDetected {
+				info.Err = err
+				r.observe(ctx, info)
+				break
+			}
+
 			// Apply cooldown.
 			cd := r.cooldownFor(err)
+			// A provider may cap its own cooldowns (CooldownCap): a failure
+			// class worth an hour elsewhere is minutes for a source that
+			// recovers on its own.
+			if c, ok := prov.(CooldownCap); ok {
+				if max := c.MaxCooldown(); max > 0 && cd > max {
+					cd = max
+				}
+			}
 			r.cooldown.Set(ctx, via, cd)
 			noteCooldown(cd)
 			info.Err, info.Cooldown = err, cd

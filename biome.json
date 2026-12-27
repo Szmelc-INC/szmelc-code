@@ -38,7 +38,8 @@
 			"!**/*.models.ts",
 			"!packages/mom/data/**/*",
 			"!!**/node_modules",
-			"!!apps"
+			"!!apps",
+			"!!cc-engine"
 		]
 	},
 	"plugins": ["./scripts/biome/model-type-comparison.grit"]

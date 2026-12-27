@@ -52,6 +52,13 @@ type ProviderConfig struct {
 	Kind    string // "keyless" | "keyed" | "local" | …
 	KeyEnv  string // env var name holding the API key
 	Header  string // non-standard auth header name
+	// Headers are extra request headers of every call (the wrapi entry's
+	// X-Szmelc-Hop loop guard); Proxy routes the provider's calls through
+	// a proxy URL (a SilkRouter relay).
+	Headers map[string]string
+	Proxy   string
+	// Timeout overrides cfg.Timeout for this provider (0: the default).
+	Timeout time.Duration
 	// Plugin fields (used when Impl == "plugin")
 	Command []string
 	Env     map[string]string
@@ -122,6 +129,8 @@ func New(cfg Config) (*Router, error) {
 			Kind:    pc.Kind,
 			KeyEnv:  pc.KeyEnv,
 			Header:  pc.Header,
+			Headers: pc.Headers,
+			Proxy:   pc.Proxy,
 			Command: pc.Command,
 			Env:     pc.Env,
 		})
@@ -143,17 +152,24 @@ func New(cfg Config) (*Router, error) {
 	// Instantiate providers.
 	provMap := make(map[string]core.Provider, len(cfg.Providers))
 	for _, pc := range cfg.Providers {
+		// A provider's own timeout wins over the router default; slow
+		// sources (web-AI sidecars, chains) would otherwise be cut at a
+		// default sized for plain APIs.
+		pt := pc.Timeout
+		if pt <= 0 {
+			pt = cfg.Timeout
+		}
 		var prov core.Provider
 		switch strings.ToLower(pc.Impl) {
 		case "openailike", "":
 			cp, _ := intCfg.ProviderByName(pc.Name)
-			prov = openailike.New(cp, keySrc, cfg.Timeout)
+			prov = openailike.New(cp, keySrc, pt)
 		case "ollama":
 			cp, _ := intCfg.ProviderByName(pc.Name)
-			prov = ollama.New(cp, cfg.Timeout)
+			prov = ollama.New(cp, pt)
 		case "g4fbridge":
 			cp, _ := intCfg.ProviderByName(pc.Name)
-			prov = g4fbridge.New(cp, keySrc, cfg.Timeout)
+			prov = g4fbridge.New(cp, keySrc, pt)
 		case "plugin":
 			cp, _ := intCfg.ProviderByName(pc.Name)
 			prov = pluginproc.New(cp, nil) // nil logger = slog.Default()
@@ -255,6 +271,7 @@ func (r *Router) Route(
 		FinishReason:     result.Done.FinishReason,
 		PromptTokens:     result.Done.PromptTokens,
 		CompletionTokens: result.Done.CompletionTokens,
+		Fallback:         result.Fallback,
 	}
 	if sink == nil {
 		d.Text = result.FullText
@@ -328,6 +345,7 @@ func (r *Router) RouteWithOptions(
 		FinishReason:     result.Done.FinishReason,
 		PromptTokens:     result.Done.PromptTokens,
 		CompletionTokens: result.Done.CompletionTokens,
+		Fallback:         result.Fallback,
 	}
 	if sink == nil {
 		d.Text = result.FullText
@@ -347,6 +365,9 @@ type Done struct {
 	PromptTokens     int    `json:"prompt_tokens"`
 	CompletionTokens int    `json:"completion_tokens"`
 	Text             string `json:"text,omitempty"` // set when sink was nil
+	// Fallback is "declined" when the route's answer was a refusal and the
+	// local model (control refusal_local) answered instead.
+	Fallback string `json:"fallback,omitempty"`
 }
 
 // UpstreamErr is the typed error returned when all providers fail.
@@ -539,6 +560,7 @@ func (r *Router) RouteRawCore(
 		FinishReason:     res.Done.FinishReason,
 		PromptTokens:     res.Done.PromptTokens,
 		CompletionTokens: res.Done.CompletionTokens,
+		Fallback:         res.Fallback,
 	}
 	return res.Via, d, nil
 }
@@ -576,6 +598,9 @@ func NewFromConfig(cfg *config.Config, timeout time.Duration) (*Router, error) {
 				Kind:    p.Kind,
 				KeyEnv:  p.KeyEnv,
 				Header:  p.Header,
+				Headers: p.Headers,
+				Proxy:   p.Proxy,
+				Timeout: time.Duration(p.TimeoutS) * time.Second,
 			})
 		case "ollama":
 			pcs = append(pcs, ProviderConfig{
@@ -584,6 +609,7 @@ func NewFromConfig(cfg *config.Config, timeout time.Duration) (*Router, error) {
 				BaseURL: p.BaseURL,
 				Kind:    p.Kind,
 				KeyEnv:  p.KeyEnv,
+				Timeout: time.Duration(p.TimeoutS) * time.Second,
 			})
 		case "g4fbridge":
 			pcs = append(pcs, ProviderConfig{
@@ -592,6 +618,9 @@ func NewFromConfig(cfg *config.Config, timeout time.Duration) (*Router, error) {
 				BaseURL: p.BaseURL,
 				Kind:    p.Kind,
 				KeyEnv:  p.KeyEnv,
+				Headers: p.Headers,
+				Proxy:   p.Proxy,
+				Timeout: time.Duration(p.TimeoutS) * time.Second,
 			})
 		case "plugin":
 			pcs = append(pcs, ProviderConfig{

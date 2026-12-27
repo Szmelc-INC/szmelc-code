@@ -3,6 +3,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";
 import {
 	createModelDataManifest,
 	groupProviderModelData,
@@ -31,7 +32,7 @@ function isCatalogEntry(value: unknown): value is CatalogEntry {
 
 /**
  * Hydrate the checkout's provider data files from a published typed catalog
- * (`models.all.json`) without network access. With `validateOnly`, stage and
+ * (`models.all.json`, or the same gzipped) without network access. With `validateOnly`, stage and
  * validate the data without replacing the checkout's current data.
  */
 export function hydrateModelCatalog(
@@ -39,7 +40,8 @@ export function hydrateModelCatalog(
 	catalogPath: string,
 	options: { validateOnly?: boolean } = {},
 ): void {
-	const catalog: unknown = JSON.parse(readFileSync(catalogPath, "utf8"));
+	const bytes = readFileSync(catalogPath);
+	const catalog: unknown = JSON.parse((catalogPath.endsWith(".gz") ? gunzipSync(bytes) : bytes).toString("utf8"));
 	if (!isRecord(catalog)) throw new Error("Model catalog must be an object");
 
 	const files: Record<string, string> = {};
@@ -81,6 +83,6 @@ export function hydrateModelCatalog(
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-	if (process.argv.length !== 3) throw new Error("Usage: node hydrate-model-catalog.ts <models.all.json>");
+	if (process.argv.length !== 3) throw new Error("Usage: node hydrate-model-catalog.ts <models.all.json[.gz]>");
 	hydrateModelCatalog(join(dirname(fileURLToPath(import.meta.url)), ".."), resolve(process.argv[2]));
 }
