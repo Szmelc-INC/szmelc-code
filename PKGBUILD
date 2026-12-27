@@ -69,7 +69,12 @@ check() {
   # no --pi flag needed).
   ./bin/szmelc-code --version >/dev/null
   # The CC engine is not shipped: asking for it must fail with guidance, not crash.
-  ./bin/szmelc-code --cc --version 2>/dev/null && { echo "--cc unexpectedly succeeded"; return 1; }
+  # The git checkout still carries cc-engine/, so hide it to mimic the package.
+  mv cc-engine "${srcdir}/cc-engine.hidden"
+  local cc_rc=0
+  ./bin/szmelc-code --cc --version >/dev/null 2>&1 || cc_rc=$?
+  mv "${srcdir}/cc-engine.hidden" cc-engine
+  [ "$cc_rc" -ne 0 ] || { echo "--cc unexpectedly succeeded"; return 1; }
   # Router: fast subset of the Go test suite (full suite lives upstream).
   export GOPATH="${srcdir}/gopath"
   (cd szmelc-router && go test ./internal/config/ ./internal/server/ -run 'TestMessages|TestConfig')
