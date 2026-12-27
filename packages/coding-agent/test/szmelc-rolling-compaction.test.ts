@@ -367,6 +367,14 @@ describe("summarizer helpers", () => {
 			expect(gpuGateOpen(file)).toBe(true);
 			writeFileSync(file, JSON.stringify({ open: false, reason: "dnd" }));
 			expect(gpuGateOpen(file)).toBe(false);
+			// A fresh open file allows the GPU; a stale one (no watcher) does not, like the gate's own readers.
+			const now = Date.parse("2026-12-26T18:00:00Z");
+			writeFileSync(file, JSON.stringify({ open: true, updated: new Date(now - 1000).toISOString() }));
+			expect(gpuGateOpen(file, now)).toBe(true);
+			writeFileSync(file, JSON.stringify({ open: true, updated: new Date(now - 60_000).toISOString() }));
+			expect(gpuGateOpen(file, now)).toBe(false);
+			writeFileSync(file, JSON.stringify({ open: true }));
+			expect(gpuGateOpen(file, now)).toBe(true);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
