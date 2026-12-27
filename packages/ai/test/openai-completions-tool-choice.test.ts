@@ -1953,4 +1953,29 @@ describe("openai-completions tool_choice", () => {
 
 		expect((payload ?? mockState.lastParams) as { reasoning?: unknown }).not.toHaveProperty("reasoning");
 	});
+
+	it("switches Ant Ling 3.1 thinking on and off without a reasoning effort", async () => {
+		const model = getModel("ant-ling", "Ling-3.1-flash")!;
+		for (const [reasoning, type] of [
+			["high", "enabled"],
+			[undefined, "disabled"],
+		] as const) {
+			let payload: unknown;
+			await streamSimple(
+				model,
+				{ messages: [{ role: "user", content: "Hi", timestamp: Date.now() }] },
+				{
+					apiKey: "test",
+					reasoning,
+					onPayload: (params: unknown) => {
+						payload = params;
+					},
+				},
+			).result();
+			const params = (payload ?? mockState.lastParams) as Record<string, unknown>;
+			expect(params.thinking).toEqual({ type });
+			expect(params).not.toHaveProperty("reasoning_effort");
+			expect(params).not.toHaveProperty("reasoning");
+		}
+	});
 });
