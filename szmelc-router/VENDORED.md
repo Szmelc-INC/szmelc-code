@@ -4,8 +4,8 @@ This is a vendored copy of [szmelc-router](https://github.com/Szmelc-INC/szmelc-
 (MIT), the Go LLM gateway that puts one OpenAI- and Anthropic-compatible
 endpoint in front of free-tier, keyless and local model sources.
 
-- Vendored from commit `1e54509` (branch `feat/anthropic-messages`)
-  (branch `feat/anthropic-messages`, which adds `POST /v1/messages`).
+- Vendored from commit `091744a` (branch `main`, 2026-12-27), which includes
+  `POST /v1/messages` (merged from `feat/anthropic-messages` in PR #24).
 - Excluded from the vendored copy: `.git`, `.github`, `docker`, `example`,
   `runs`, local agent state.
 - Upstream development happens in the standalone repository; copy changes

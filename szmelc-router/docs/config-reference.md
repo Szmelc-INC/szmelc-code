@@ -66,6 +66,10 @@ routes:
 | `command` | `[]string` | — | `impl: plugin` only — spawn argv |
 | `env` | `map[string]string` | — | `impl: plugin` only — plugin env (values may use `${VAR}`) |
 | `allow_insecure_upstream` | bool | `false` | permit loopback `base_url` for non-local kinds (local dev / sidecars) |
+| `headers` | map | `{}` | extra request headers on every call (the `wrapi` entry sends `X-Szmelc-Hop: szmelc-router`; an `X-Szmelc-Hop` value gets the incoming request's hops in front, see integrations.md) |
+| `proxy` | URL | `""` | this provider's own proxy: `http`, `https`, `socks5` or `socks5h` (e.g. a SilkRouter relay `socks5://127.0.0.1:18080`); empty = `HTTPS_PROXY`/`NO_PROXY` from the environment |
+| `timeout_s` | int seconds | 0 (server default, 120) | this provider's per-request timeout. Slow sources (web-AI sidecars: 10–90 s per answer, chains longer) set it — `wrapi` ships with 300 |
+| `cooldown_max_s` | int seconds | 0 (no cap) | caps every cooldown this provider gets. A source that reports its own hiccups as 4xx/5xx would otherwise be cooled for `cooldown_long_s` (an hour) by one failure — `wrapi` ships with 120 |
 | `max_parallel` | int 0..10000 | 0 (unlimited) | per-provider in-flight stream cap |
 | `restart_policy` | `on-crash` \| `never` | `on-crash` | `impl: plugin` |
 | `handshake_timeout` | int seconds | 10 | `impl: plugin` |
@@ -101,7 +105,7 @@ providers:
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `host` | string | `0.0.0.0` | bind address; `allow_insecure_upstream` unrelated — this is the router's own bind |
-| `port` | int 1..65535 | 8787 | |
+| `port` | int 1..65535 | 8788 | |
 | `auth.mode` | `none` \| `bearer` | `none` | |
 | `auth.keys` | `[]string` | `[]` | bearer tokens to accept (constant-time compare) |
 | `auth.names` | `map[string]string` | `{}` | optional human names → key (for per-route ACLs) |
@@ -223,6 +227,37 @@ is older than 12 h. A running `serve` keeps what it started with.
 `szmelc-router live check` checks the license again now, and `live sync` also
 downloads the catalog again.
 
+## `secrets` — external secret store
+
+Keys never have to sit in a plain-text file. With a `secrets` block the
+router runs `command` once at startup (every CLI command and `serve`), reads
+`NAME=VALUE` / `export NAME="VALUE"` / `export NAME='VALUE'` lines from its
+stdout and exports only the names it uses — every provider's `key_env`,
+`FREELLM_API_KEY`, `FREELLMAPI_LICENSE_KEY` and `names` — that are unset.
+The environment always wins; nothing is written to disk, and errors never
+include the command's output.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `command` | []string | — | argv (no shell) that prints the secrets |
+| `set` | []string | — | argv to store one secret, `{name}` = the name, value on stdin (`keys set`) |
+| `remove` | []string | — | argv to remove one secret, `{name}` = the name (`keys rm`) |
+| `names` | []string | — | extra env names to load (e.g. for plugins) |
+| `timeout_sec` | int | `5` | bound for `command` |
+
+```yaml
+secrets:   # GNOME keyring bundle managed by szenv
+  command: [secret-tool, lookup, service, szmelc-env, item, bundle]
+  set:     [szenv, set, "{name}"]
+  remove:  [szenv, rm, "{name}"]
+```
+
+`FREELLM_SECRETS=0` skips the store for one run. `szmelc-router keys` lists
+every key name with its status (`env` · `store` · `missing`) and providers;
+`keys store` lists the names the store holds; `keys set NAME` / `keys rm
+NAME` manage it. Values are never printed. A running `serve` keeps the keys
+it started with.
+
 ## `limits` — `map[string]limits`
 
 Quotas you declare, keyed by provider name. A provider entry may carry its
@@ -267,6 +302,7 @@ Each set key overrides the profile preset. See
 | `max_attempts` | int | `0` | upstream calls per request (`0` = `policies.max_chain_attempts`) |
 | `max_wait_s` | int | `0` | forever mode: total waiting cap (`0` = until the request is cancelled) |
 | `escalate` | string | `auto` in the auto profile | route tried once the chain is exhausted (`""` = none) |
+| `refusal_local` | string | `ollama/srchmnmichael/Qwen3.8-Uncensored:q4_K_M` | `provider/model` a non-streamed answer that reads as a refusal is asked once more, while the GPU quiet gate is open (`""` = none); see [refusals](control-and-observability.md#refusals-the-local-model) |
 | `hooks.pre_call` | []string | — | command that may veto or rewrite each call (fails closed). Config file only: the API refuses hook changes |
 | `hooks.post_call` | []string | — | command run after each call (background) |
 | `hooks.timeout_s` | int | `10` | per-hook timeout |

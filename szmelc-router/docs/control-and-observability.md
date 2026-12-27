@@ -106,7 +106,7 @@ szmelc-router --json history --since today     # JSONL for jq
 A session groups every call one tool or run makes. You can tag calls with a
 session in several ways:
 
-- base URL `http://host:8787/s/<session>/v1`. This works with any OpenAI
+- base URL `http://host:8788/s/<session>/v1`. This works with any OpenAI
   client and needs no custom headers.
 - header `X-Freellm-Session: <id>`, or `metadata.session` in the request body
 - `exec --session <id>`, or `$FREELLM_SESSION` (read by `chat` and `exec`)
@@ -136,6 +136,7 @@ control:
   max_attempts: 0        # upstream calls per request (0 = policies default)
   max_wait_s: 900        # forever mode: stop waiting after 15 min (0 = until cancelled)
   escalate: auto         # route tried once the chain is exhausted ("" = none)
+  refusal_local: ollama/srchmnmichael/Qwen3.8-Uncensored:q4_K_M   # refused answers ("" = none)
   hooks:
     pre_call:  [/usr/local/bin/llm-guard]   # veto / rewrite every call
     post_call: [/usr/local/bin/llm-audit]   # fire-and-forget audit
@@ -160,9 +161,31 @@ szmelc-router ctl disable groq mistral | enable groq | enable all
 szmelc-router ctl allow ollama | allow --clear
 szmelc-router ctl fallback off | forever on | limits on   # or "default"
 szmelc-router ctl max-attempts 3 | max-wait 10m | escalate free | escalate none
+szmelc-router ctl refusal-local ollama/qwen3.8:27b | refusal-local off | refusal-local default
 szmelc-router ctl hook pre ./guard.sh | hook pre --clear   # config file only; restart to apply
 szmelc-router ctl cooldowns | cooldowns clear [provider/model]
 ```
+
+### Refusals: the local model
+
+A non-streamed answer that reads as a refusal ("I can't help with that",
+"I'm sorry, but I cannot assist", "As an AI…", "抱歉，我无法…", "Przykro mi,
+ale nie mogę…"; `internal/refusal`, only short answers that open with one) is
+asked once more of `refusal_local`, by default the uncensored model on the
+local GPU (`ollama/srchmnmichael/Qwen3.8-Uncensored:q4_K_M`). The answer
+carries `X-Freellm-Fallback-Reason: declined`, `X-Freellm-Routed-Via` names the local
+model, and the ledger trail says `<via>: declined, asked <local>`. It does not
+happen:
+
+- for streams (the refusal has gone out already), or when `fallback` is off;
+- when the provider is not configured, disabled (`ctl disable ollama`), not in
+  the allow-list, or itself gave the refusal;
+- while the GPU quiet gate is closed: `$XDG_RUNTIME_DIR/gpu-gate.json` says
+  `{"open":false,…}` (a Steam game runs or notifications are paused; the
+  `gpu-gate` service of Agentic-101 writes it, no file = open, an unreadable
+  file = closed).
+
+When the local model fails, the original answer stands.
 
 The same is available over HTTP. `GET /v1/control` returns the settings and
 the effective behaviour. `PUT` replaces the settings. `PATCH` merges a
@@ -227,7 +250,7 @@ answer=$(szmelc-router exec -q "one word: capital of France") || exit $?
 git diff | szmelc-router ask -m code "review this diff"
 szmelc-router exec -f spec.md -f main.go "find the bug" --json | jq -r .text
 szmelc-router exec --profile auto --deadline 1h "…"        # never give up within 1h
-szmelc-router exec --profile control -m groq/llama-3.3-70b-versatile "…"
+szmelc-router exec --profile control -m groq/openai/gpt-oss-120b "…"
 ```
 
 `exec` reads piped stdin as context. If a harness keeps a stdin pipe open
