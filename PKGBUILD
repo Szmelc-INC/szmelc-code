@@ -12,7 +12,7 @@
 # vendored szmelc-router is the only compiled artifact. The version comes
 # from the v* release tags, like the rest of the Szmelc family.
 pkgname=szmelc-code
-pkgver=2.5.0
+pkgver=2.6.0
 pkgrel=1
 pkgdesc="szmelc code — terminal coding harness: pi engine (profiles, local models, WRAPI web AIs) + szmelc-router gateway (OpenAI/Anthropic compatible)"
 arch=('x86_64' 'aarch64')
