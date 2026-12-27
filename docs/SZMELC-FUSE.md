@@ -6,7 +6,7 @@ szmelc code is three projects fused into one checkout:
 |---|---|---|---|
 | `packages/` (pi engine) | [pi](https://github.com/earendil-works/pi) snapshot | MIT | profile engine: local-first models, harness profiles, `cc` compat |
 | `cc-engine/` | Claude Code CLI source snapshot (leaked 2026-03-31, imported via `github.com/Szmelc-INC/claude-code`) | **UNLICENSED / proprietary** | the full Claude Code experience, rebranded |
-| `szmelc-router/` | [szmelc-router](https://github.com/Szmelc-INC/szmelc-router) vendored @ `8e4546c` | MIT | one gateway in front of free-tier, keyless and local model sources |
+| `szmelc-router/` | [szmelc-router](https://github.com/Szmelc-INC/szmelc-router) vendored @ `65f3615` | MIT | one gateway in front of free-tier, keyless and local model sources |
 
 `bin/szmelc-code` is the dispatcher that runs them together.
 
