@@ -138,6 +138,12 @@ stdenv.mkDerivation {
         )
       }
 
+    install -Dm644 ${source}/packaging/desktop/szmelc-szmelc-code.desktop -t $out/share/applications
+    install -Dm644 ${source}/packaging/desktop/szmelc-szmelc-code.svg -t $out/share/icons/hicolor/scalable/apps
+    for s in 32 64 128 256; do
+      install -Dm644 ${source}/packaging/desktop/szmelc-szmelc-code-$s.png $out/share/icons/hicolor/''${s}x$s/apps/szmelc-szmelc-code.png
+    done
+
     runHook postInstall
   '';
 

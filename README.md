@@ -93,6 +93,12 @@ completions. The optional CC engine is not shipped (pi is the default since
 makepkg -si            # deps: nodejs>=22.19, go, npm, git
 ```
 
+The package also installs menu launchers and icons for szmelc code and the
+router TUI (`packaging/desktop/`). A desktop shortcut is opt-in, through Szmelc
+Core: `szmelc launcher create szmelc-code --desktop` (or `szmelc-router`). The
+package carries the router itself, so it conflicts with the standalone
+`szmelc-router` package: install one or the other.
+
 **Nix** — the flake exposes the hermetic parts:
 
 ```bash
