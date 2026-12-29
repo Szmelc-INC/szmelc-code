@@ -73,8 +73,8 @@ const noModels = JSON.stringify({ models: [] });
 
 const cases = [
 	["pi: a local Ollama model wins", ["--preset", "ollama"], { ollama: oneModel, router: true }, "pi --model ollama/qwen3:8b"],
-	["pi: Ollama down, router up", ["--preset", "ollama"], { router: true, wrapi: true }, "pi --model szmelc-router/auto"],
-	["pi: Ollama down, only WRAPI up", ["--preset", "ollama"], { wrapi: true }, "pi --model wrapi/auto"],
+	["pi: Ollama down, only the router up", ["--preset", "ollama"], { router: true }, "pi --model szmelc-router/auto"],
+	["pi: Ollama down, WRAPI before the router", ["--preset", "ollama"], { router: true, wrapi: true }, "pi --model wrapi/auto"],
 	["pi: Ollama without models", ["--preset", "ollama"], { ollama: noModels, router: true }, "pi --model szmelc-router/auto"],
 	["pi: an installed router is started", ["--preset", "ollama"], { routerBinary: true }, "pi --model szmelc-router/auto"],
 	["pi: auto without WRAPI and Ollama", ["--preset", "auto"], { router: true }, "pi --model szmelc-router/auto"],
@@ -85,7 +85,8 @@ const cases = [
 		"pi --model szmelc-router/code",
 	],
 	["cc: a local Ollama model wins", ["--cc", "--preset", "ollama"], { ollama: oneModel, router: true }, "cc ollama/qwen3:8b"],
-	["cc: Ollama down", ["--cc", "--preset", "ollama"], { router: true }, "cc auto"],
+	["cc: Ollama down, only the router up", ["--cc", "--preset", "ollama"], { router: true }, "cc auto"],
+	["cc: Ollama down, WRAPI up", ["--cc", "--preset", "ollama"], { router: true, wrapi: true }, "cc wrapi/auto"],
 ];
 
 for (const [name, args, services, expected] of cases) {

@@ -21,7 +21,7 @@
 
 ### Fixed
 
-- `--preset ollama` and `--preset auto` (szmelc-code) no longer start on `ollama/llama3.2:3b` when Ollama is down or has no models. They warn and use a cloud route: szmelc-router `auto`, else `wrapi/auto`.
+- `--preset ollama` and `--preset auto` (szmelc-code) no longer start on `ollama/llama3.2:3b` when Ollama is down or has no models. They warn and use a cloud route: `wrapi/auto`, else szmelc-router `auto`.
 - Updated glob matching to prevent denial of service from amplified glob patterns.
 - Fixed a saved "Do not trust" decision being ignored for projects without trust-requiring resources, for example a folder with only `AGENTS.md`. pi auto-trusted such projects, so `ctx.isProjectTrusted()` returned true and package commands treated them as trusted. A saved decision in `trust.json` now takes precedence; auto-trust applies only when no decision is saved ([#10947](https://github.com/earendil-works/pi/issues/10947))
 - Fixed `Shift+Enter` queueing a follow-up instead of inserting a newline in Apple Terminal setups that send `ESC` + Return. pi now checks the local Shift key state for that sequence, as it already did for plain Return; `Alt+Enter` without Shift still queues a follow-up ([#11559](https://github.com/earendil-works/pi/issues/11559))

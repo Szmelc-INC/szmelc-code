@@ -313,9 +313,13 @@ preset_ollama() {
   if [ -n "$model" ]; then
     preset_via_router "ollama/$model"
   else
-    # The router's own failover chain picks a source that works (keys, then keyless).
+    # WRAPI first, as in the auto preset: it needs no API keys, the router's auto route mostly does.
     note "warning: no local Ollama model (Ollama is down or has none pulled); using a CLOUD route instead"
-    preset_via_router "${SZMELC_ROUTER_MODEL:-auto}"
+    if wrapi_health; then
+      preset_via_router "wrapi/${SZMELC_WRAPI_MODEL:-auto}"
+    else
+      preset_via_router "${SZMELC_ROUTER_MODEL:-auto}"
+    fi
   fi
 }
 
@@ -404,11 +408,11 @@ preset_pi_ollama() {
     note "preset ollama: ollama/$model"
     return 0
   fi
-  # Router first: its aliases call tools natively. Never build it just for this.
-  if router_health; then
-    model="szmelc-router/${SZMELC_ROUTER_MODEL:-auto}"
-  elif wrapi_health; then
+  # Same order as preset_ollama. An installed router may be started, but never built just for this.
+  if wrapi_health; then
     model="wrapi/${SZMELC_WRAPI_MODEL:-auto}"
+  elif router_health; then
+    model="szmelc-router/${SZMELC_ROUTER_MODEL:-auto}"
   elif [ -x "$ROUTER_BIN" ]; then
     router_start
     model="szmelc-router/${SZMELC_ROUTER_MODEL:-auto}"
