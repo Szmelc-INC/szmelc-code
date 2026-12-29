@@ -102,6 +102,7 @@ package() {
   # the dispatcher finds ROOT=/usr/lib/szmelc-code through the symlink.
   ln -s /usr/lib/szmelc-code/bin/szmelc-code "${pkgdir}/usr/bin/szmelc-code"
   ln -s /usr/lib/szmelc-code/bin/szmelc-router "${pkgdir}/usr/bin/szmelc-router"
+  install -Dm644 packaging/szmelc-szmelc-code.desktop "${pkgdir}/usr/share/applications/szmelc-szmelc-code.desktop"
 
   install -Dm644 completions/szmelc.bash "${pkgdir}/usr/share/bash-completion/completions/szmelc-router"
   install -Dm644 completions/_szmelc-router "${pkgdir}/usr/share/zsh/site-functions/_szmelc-router"

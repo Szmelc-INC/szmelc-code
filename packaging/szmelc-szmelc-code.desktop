@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=szmelc code
+GenericName=Terminal coding agent
+Comment=Terminal coding agent with free web AI models via szmelc-router
+Exec=szmelc-code
+Icon=szmelc-code
+Terminal=true
+Categories=Development;X-Szmelc;
+Keywords=szmelc;agent;code;ai;
+StartupNotify=false
