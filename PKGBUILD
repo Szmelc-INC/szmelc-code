@@ -22,8 +22,10 @@ depends=('nodejs>=22.19' 'curl')
 makedepends=('git' 'npm' 'go>=2:1.27')
 optdepends=('ollama: local models'
             'docker: zero-key router sidecar stack')
-provides=('szmelc-code')
-conflicts=('szmelc-code-git')
+# The vendored router ships the same files as the standalone szmelc-router
+# package (binary, completions, launcher, icons), so only one can be installed.
+provides=('szmelc-code' 'szmelc-router')
+conflicts=('szmelc-code-git' 'szmelc-router')
 # The pre-rename package: a plain -Syu swaps it for this one, no questions.
 replaces=('szmelc-code-git')
 source=("${pkgname}::git+${url}.git#branch=main")
@@ -102,7 +104,17 @@ package() {
   # the dispatcher finds ROOT=/usr/lib/szmelc-code through the symlink.
   ln -s /usr/lib/szmelc-code/bin/szmelc-code "${pkgdir}/usr/bin/szmelc-code"
   ln -s /usr/lib/szmelc-code/bin/szmelc-router "${pkgdir}/usr/bin/szmelc-router"
-  install -Dm644 packaging/szmelc-szmelc-code.desktop "${pkgdir}/usr/share/applications/szmelc-szmelc-code.desktop"
+
+  # Menu launchers + icons. Same names as the launchers Szmelc Core writes per
+  # user (szmelc launcher create), so those override these: no duplicates.
+  local hicolor="${pkgdir}/usr/share/icons/hicolor" id s
+  for id in szmelc-szmelc-code szmelc-szmelc-router; do
+    install -Dm644 "packaging/desktop/${id}.desktop" "${pkgdir}/usr/share/applications/${id}.desktop"
+    install -Dm644 "packaging/desktop/${id}.svg" "${hicolor}/scalable/apps/${id}.svg"
+    for s in 32 64 128 256; do
+      install -Dm644 "packaging/desktop/${id}-${s}.png" "${hicolor}/${s}x${s}/apps/${id}.png"
+    done
+  done
 
   install -Dm644 completions/szmelc.bash "${pkgdir}/usr/share/bash-completion/completions/szmelc-router"
   install -Dm644 completions/_szmelc-router "${pkgdir}/usr/share/zsh/site-functions/_szmelc-router"

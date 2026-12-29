@@ -50,6 +50,11 @@ buildGoModule {
       --zsh  <($out/bin/szmelc-router completion zsh) \
       --fish <($out/bin/szmelc-router completion fish)
     install -Dm644 LICENSE -t $out/share/licenses/szmelc-router
+    install -Dm644 ${source}/packaging/desktop/szmelc-szmelc-router.desktop -t $out/share/applications
+    install -Dm644 ${source}/packaging/desktop/szmelc-szmelc-router.svg -t $out/share/icons/hicolor/scalable/apps
+    for s in 32 64 128 256; do
+      install -Dm644 ${source}/packaging/desktop/szmelc-szmelc-router-$s.png $out/share/icons/hicolor/''${s}x$s/apps/szmelc-szmelc-router.png
+    done
   '';
 
   meta = with lib; {
