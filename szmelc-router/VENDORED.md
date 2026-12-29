@@ -4,7 +4,8 @@ This is a vendored copy of [szmelc-router](https://github.com/Szmelc-INC/szmelc-
 (MIT), the Go LLM gateway that puts one OpenAI- and Anthropic-compatible
 endpoint in front of free-tier, keyless and local model sources.
 
-- Vendored from commit `8cde89b` (branch `main`, 2026-12-28), which includes the
+- Vendored from commit `86a23bc` (branch `main`, 2026-12-29), which includes the
+  loopback default bind and the `server.host` fixes (PR #28), the
   404 for unknown models with fallback off and the `no credit` status (PR #27),
   the fail-fast forever mode (PR #26) and the free `glm-4.7-flash` first in the
   Z.ai aliases (PR #25).
