@@ -301,15 +301,21 @@ preset_openrouter() {
   preset_via_router "${SZMELC_OPENROUTER_MODEL:-openrouter/deepseek/deepseek-r1:free}"
 }
 
+# First model the local Ollama serves; empty when Ollama is down or has none.
+ollama_first_model() {
+  curl -fsS --max-time 5 http://127.0.0.1:11434/api/tags 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(j.models?.[0]?.name||"")}catch{console.log("")}})' || true
+}
+
 preset_ollama() {
   router_start
   local model
-  model="$(curl -fsS --max-time 5 http://127.0.0.1:11434/api/tags 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(j.models?.[0]?.name||"")}catch{console.log("")}}')" || true
+  model="$(ollama_first_model)"
   if [ -n "$model" ]; then
     preset_via_router "ollama/$model"
   else
-    preset_via_router "ollama/llama3.2:3b"
-    note "warning: Ollama not reachable; defaulting to ollama/llama3.2:3b"
+    # The router's own failover chain picks a source that works (keys, then keyless).
+    note "warning: no local Ollama model (Ollama is down or has none pulled); using a CLOUD route instead"
+    preset_via_router "${SZMELC_ROUTER_MODEL:-auto}"
   fi
 }
 
@@ -392,14 +398,25 @@ export WITH_ROUTER
 # keyed presets (glm/deepseek/qwen/openrouter) belong to --cc.
 preset_pi_ollama() {
   local model
-  model="$(curl -fsS --max-time 5 http://127.0.0.1:11434/api/tags 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(j.models?.[0]?.name||"")}catch{console.log("")}})' || true)"
+  model="$(ollama_first_model)"
   if [ -n "$model" ]; then
     ARGS+=(--model "ollama/$model")
     note "preset ollama: ollama/$model"
-  else
-    ARGS+=(--model "ollama/llama3.2:3b")
-    note "warning: Ollama not reachable; defaulting to ollama/llama3.2:3b"
+    return 0
   fi
+  # Router first: its aliases call tools natively. Never build it just for this.
+  if router_health; then
+    model="szmelc-router/${SZMELC_ROUTER_MODEL:-auto}"
+  elif wrapi_health; then
+    model="wrapi/${SZMELC_WRAPI_MODEL:-auto}"
+  elif [ -x "$ROUTER_BIN" ]; then
+    router_start
+    model="szmelc-router/${SZMELC_ROUTER_MODEL:-auto}"
+  else
+    die "no local Ollama model (Ollama is down or has none pulled) and no cloud route — start one: ollama serve + ollama pull MODEL, wrapi daemon start, or szmelc-code router start"
+  fi
+  ARGS+=(--model "$model")
+  note "warning: no local Ollama model (Ollama is down or has none pulled); using a CLOUD route instead: $model"
 }
 
 if [ -n "${PRESET:-}" ]; then

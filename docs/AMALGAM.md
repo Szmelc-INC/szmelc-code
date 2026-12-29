@@ -31,9 +31,10 @@ szmelc-code --preset qwen        # via router: alibaba/qwen3-coder-plus
                             #   env: QWEN_API_KEY | DASHSCOPE_API_KEY | MODELSCOPE_API_KEY
 szmelc-code --preset openrouter  # via router (SZMELC_OPENROUTER_MODEL to pick)
                             #   env: OPENROUTER_API_KEY
-szmelc-code --preset ollama      # via router: first local Ollama model
+szmelc-code --preset ollama      # via router: first local Ollama model; when Ollama is down or
+                            #   has no models: a cloud route, with a warning (router auto, else wrapi/auto)
 szmelc-code --preset auto        # glm if ZAI_API_KEY, else wrapi when its daemon answers,
-                            #   then the first preset whose key is present
+                            #   then the first preset whose key is present, else ollama as above
 szmelc-code models               # full router catalog + preset list
 ```
 
