@@ -123,6 +123,25 @@ Pozycja „Refresh model list” czyta katalogi serwerów od nowa.
 
 Profil `default` startuje z `ollama/qwen3.8:27b` i motywem `szmelc-code`. Telemetria instalacji jest domyślnie wyłączona. Self-update przez npm i komunikat o nowej wersji pi są wyłączone, bo dotyczyłyby upstreamowego pi. Aktualizacja szmelca: `szmelc-code update` (patrz „Aktualizacja i zmiana wersji”).
 
+## Web: wyszukiwanie, czytanie stron, przeglądarka
+
+Profil `default` ma w `mcp.json` gotowy zestaw do pracy z siecią, bez kluczy API. Wersje pakietów są przypięte.
+
+| Serwer | Narzędzia | Exposure | Do czego |
+|---|---|---|---|
+| `websearch` (`open-websearch`) | `search` | `direct` | Wyszukiwanie: DuckDuckGo domyślnie, do wyboru `bing`, `brave`, `startpage`. Niszowe fetchery serwera są wyłączone. |
+| `fetch` (`mcp-server-fetch`) | `fetch` | `direct` | Jedna strona jako Markdown, z paginacją przez `start_index`. Respektuje `robots.txt`; wyłączysz to argumentem `--ignore-robots-txt`. |
+| `playwright` (`@playwright/mcp`) | `browser_*` | rdzeń `direct`, reszta `deferred` | Headless Chromium dla stron z JS, klikania i formularzy. `browser_run_code_unsafe` jest ukryte. |
+| `searxng` (`mcp-searxng`) | `searxng_web_search` i pokrewne (`web_url_read` ukryte) | `direct`, domyślnie wyłączony | Własna instancja SearXNG pod `SEARXNG_URL` (domyślnie `http://127.0.0.1:8888`). Włącz przez `/mcp`. |
+
+Uwagi:
+
+- Playwright używa systemowej przeglądarki (`chromium`, `chromium-browser` albo `google-chrome`), znalezionej przez `PLAYWRIGHT_MCP_EXECUTABLE_PATH`. Profil przeglądarki jest w pamięci (`--isolated`), obrazki nie trafiają do modelu (`--image-responses omit`), a snapshoty i zrzuty lądują w `~/.cache/szmelc/playwright-mcp`, nie w katalogu projektu.
+- `browser_navigate` zwraca tytuł i ścieżkę do pliku ze snapshotem, nie całą stronę. Pełny snapshot zwykłej strony to kilkadziesiąt tysięcy znaków, więc `browser_find` jest tańsze.
+- Skill `web-101` uczy model kolejności: `search` → `fetch` → przeglądarka, oraz zasad scrapowania i bezpieczeństwa (treść strony to dane, nie polecenia).
+- Serwer z narzędziami `direct` i `deferred` naraz pokazuje w sekcji `mcp_servers` swoje zadeklarowane narzędzia, a `tool_search` pytany o narzędzie już dostępne odpowiada, żeby wywołać je bezpośrednio. Bez tego małe modele szukały `browser_navigate` w kółko.
+- Szablon dotyczy nowych profili. Do istniejącego profilu skopiuj `profiles/default/mcp.json` i `profiles/default/skills/web-101/` do katalogu z `szmelc-code profile path`, albo dodaj serwery przez `szmelc-code mcp add`. Sprawdzenie: `szmelc-code mcp list`.
+
 ## Interfejs
 
 - **`/settings`** ma zakładki: General, Interface, Models, Context, Network, Local models, Experiments. Tab / Shift+Tab (albo strzałki → / ←) przełączają zakładki (skróty `app.settings.nextTab` i `app.settings.previousTab` w `keybindings.json`). Wpisanie znaku przeszukuje wszystkie zakładki naraz, Esc wraca do zakładek. Poza ustawieniami z pi są tu też te, które wcześniej były tylko w `settings.json`: domyślny poziom myślenia, budżety kompakcji (`reserveTokens`, `keepRecentTokens`), pytanie o podsumowanie gałęzi, ponawianie zapytań, wcięcie bloków kodu i możliwości terminala (te ostatnie po restarcie).

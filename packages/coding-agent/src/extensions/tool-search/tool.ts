@@ -302,6 +302,31 @@ function searchAndLoad(
 }
 
 /**
+ * Rank the tools that are already declared to the model. A model that searches for a tool it already
+ * has (for example a `direct` tool of a server whose other tools are deferred) learns to call it
+ * instead of searching again.
+ */
+function searchActive(
+	tools: NonNullable<ToolSearchToolOptions["tools"]>,
+	query: string,
+	limit: number,
+): ToolSearchResultTool[] {
+	const active = new Set(tools.getActiveTools());
+	const candidates = tools
+		.getAllTools()
+		.filter((tool) => active.has(tool.name) && tool.name !== TOOL_SEARCH_TOOL_NAME);
+	const documents = candidates.map((tool) => createToolSearchDocument(tool, tool.namespace));
+	return new Bm25Ranker().rank(query, documents, limit).map((match) => ({
+		name: match.name,
+		description: candidates.find((tool) => tool.name === match.name)?.description ?? "",
+	}));
+}
+
+function listTools(tools: readonly ToolSearchResultTool[]): string {
+	return tools.map((tool) => `- ${tool.name}: ${tool.description.trim().split(/\r?\n/)[0]}`).join("\n");
+}
+
+/**
  * The `tool_search` description. It does not list the searchable tools or their namespaces, so it
  * stays the same while tools are registered, for example when MCP servers connect.
  */
@@ -325,12 +350,16 @@ export function createToolSearchToolDefinition(
 			const max = limit ?? DEFAULT_TOOL_SEARCH_LIMIT;
 			if (!Number.isInteger(max) || max <= 0) throw new Error("limit must be a positive integer");
 			const tools = options.tools ? searchAndLoad(options.tools, query, max) : [];
-			const text =
-				tools.length === 0
-					? "No matching tools found."
-					: `Loaded ${tools.length} tool${tools.length === 1 ? "" : "s"}. They are available from your next call:\n${tools
-							.map((tool) => `- ${tool.name}: ${tool.description.trim().split(/\r?\n/)[0]}`)
-							.join("\n")}`;
+			let text: string;
+			if (tools.length > 0) {
+				text = `Loaded ${tools.length} tool${tools.length === 1 ? "" : "s"}. They are available from your next call:\n${listTools(tools)}`;
+			} else {
+				const available = options.tools ? searchActive(options.tools, query, max) : [];
+				text =
+					available.length === 0
+						? "No matching tools found."
+						: `No new tools to load. These matching tools are already available; call them directly:\n${listTools(available)}`;
+			}
 			return { content: [{ type: "text", text }], details: { loaded: tools.map((tool) => tool.name) } };
 		},
 	};

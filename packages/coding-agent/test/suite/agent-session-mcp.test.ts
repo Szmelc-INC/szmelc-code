@@ -818,7 +818,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 
 		await harness.session.prompt("start");
 
-		expect(serversSection(harness)).toContain("- mcp__slow (codemode): Slow docs.");
+		expect(serversSection(harness)).toContain("- mcp__slow (codemode; some tools already declared): Slow docs.");
 	});
 
 	it("leaves servers with only direct tools out of the servers section", async () => {
@@ -1017,10 +1017,23 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 		expect(harness.session.getActiveToolNames()).toContain(searchName);
 	});
 
-	it("finds nothing to load when every matching tool is already declared", async () => {
+	it("points at the declared tools when every matching tool is already declared", async () => {
 		const { harness } = await setup("direct", undefined, { builtInTools: ["tool_search"] });
 		harness.setResponses([
 			fauxAssistantMessage([fauxToolCall("tool_search", { query: "docs" })], { stopReason: "toolUse" }),
+			fauxAssistantMessage("done"),
+		]);
+		await harness.session.prompt("go");
+		const text = getMessageText(toolResult(harness, "tool_search"));
+		expect(text).toMatch(/^No new tools to load\. These matching tools are already available; call them directly:\n/);
+		expect(text).toContain("- mcp__docs__search: Search the docs.");
+		expect(text).not.toContain("- tool_search:");
+	});
+
+	it("finds nothing when no tool matches", async () => {
+		const { harness } = await setup("direct", undefined, { builtInTools: ["tool_search"] });
+		harness.setResponses([
+			fauxAssistantMessage([fauxToolCall("tool_search", { query: "zebra" })], { stopReason: "toolUse" }),
 			fauxAssistantMessage("done"),
 		]);
 		await harness.session.prompt("go");
