@@ -238,7 +238,7 @@ Playwright uses the system browser (`chromium`, `chromium-browser` or `google-ch
 
 A server that mixes `direct` and `deferred` tools lists its declared tools in the `mcp_servers` section, and `tool_search` answers a query for an already declared tool by telling the model to call it directly.
 
-The template applies to new profiles. For an existing one, copy `profiles/default/mcp.json` and `profiles/default/skills/web-101/` into the directory `szmelc profile path` prints, or add the servers with `szmelc mcp add`, then run `szmelc mcp list`.
+The template applies to new profiles. For an existing one, copy `profiles/default/mcp.json` and `profiles/default/skills/web-101/` into the directory `szmelc-code profile path` prints, or add the servers with `szmelc-code mcp add`, then run `szmelc-code mcp list`.
 
 ## Claude Code compatibility: the `cc` profile
 

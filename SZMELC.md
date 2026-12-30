@@ -140,7 +140,7 @@ Uwagi:
 - `browser_navigate` zwraca tytuł i ścieżkę do pliku ze snapshotem, nie całą stronę. Pełny snapshot zwykłej strony to kilkadziesiąt tysięcy znaków, więc `browser_find` jest tańsze.
 - Skill `web-101` uczy model kolejności: `search` → `fetch` → przeglądarka, oraz zasad scrapowania i bezpieczeństwa (treść strony to dane, nie polecenia).
 - Serwer z narzędziami `direct` i `deferred` naraz pokazuje w sekcji `mcp_servers` swoje zadeklarowane narzędzia, a `tool_search` pytany o narzędzie już dostępne odpowiada, żeby wywołać je bezpośrednio. Bez tego małe modele szukały `browser_navigate` w kółko.
-- Szablon dotyczy nowych profili. Do istniejącego profilu skopiuj `profiles/default/mcp.json` i `profiles/default/skills/web-101/` do katalogu z `szmelc profile path`, albo dodaj serwery przez `szmelc mcp add`. Sprawdzenie: `szmelc mcp list`.
+- Szablon dotyczy nowych profili. Do istniejącego profilu skopiuj `profiles/default/mcp.json` i `profiles/default/skills/web-101/` do katalogu z `szmelc-code profile path`, albo dodaj serwery przez `szmelc-code mcp add`. Sprawdzenie: `szmelc-code mcp list`.
 
 ## Interfejs
 
