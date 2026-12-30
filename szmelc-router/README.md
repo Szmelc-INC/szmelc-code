@@ -40,7 +40,7 @@ make install                                   # go install
 #   or: go install github.com/Szmelc-INC/szmelc-router/cmd/szmelc-router@latest
 #   or: docker compose -f docker/docker-compose.yml up --build
 #   or: download a static binary from a release tag (dist/ layout)
-#   or: makepkg -si                            # Arch (PKGBUILD: binary, zsh/bash/fish completions, docs)
+#   or: (cd packaging/arch && makepkg -si)     # Arch (PKGBUILD: binary, zsh/bash/fish completions, docs)
 #   or: nix run github:Szmelc-INC/szmelc-router   # Nix flake (also: nix build, nix develop)
 
 # 2) (optional) put your free-tier keys somewhere — all optional
@@ -56,20 +56,20 @@ szmelc-router models --tier                   # route aliases + free-tier notes
 szmelc-router probe --provider pollinations   # 'pong' ping, latency, preview
 
 # 5) or run the OpenAI-compatible server
-szmelc-router serve --port 8787
+szmelc-router serve --port 8788
 ```
 
 ```bash
-curl -s http://localhost:8787/v1/chat/completions \
+curl -s http://localhost:8788/v1/chat/completions \
   -H 'content-type: application/json' \
   -d '{"model":"free","messages":[{"role":"user","content":"hi"}]}'
 ```
 
 ```python
 from openai import OpenAI
-c = OpenAI(base_url="http://localhost:8787/v1", api_key="x")
+c = OpenAI(base_url="http://localhost:8788/v1", api_key="x")
 print(c.chat.completions.create(
-    model="auto",   # route alias — or "groq/llama-3.3-70b-versatile", a bare id, …
+    model="auto",   # route alias — or "groq/openai/gpt-oss-120b", a bare id, …
     messages=[{"role": "user", "content": "hi"}]).choices[0].message.content)
 ```
 
@@ -111,8 +111,8 @@ retried one tier up. Every pick explains itself:
 
 ```bash
 szmelc-router route "refactor this Go service for concurrency" --all   # preview + why each model lost
-curl -si localhost:8787/v1/chat/completions -d '{"model":"agent","messages":[{"role":"user","content":"hi"}]}' | grep -i x-freellm-task
-curl -s localhost:8787/v1/route -d '{"model":"agent:code:4","messages":[{"role":"user","content":"x"}]}'
+curl -si localhost:8788/v1/chat/completions -d '{"model":"agent","messages":[{"role":"user","content":"hi"}]}' | grep -i x-freellm-task
+curl -s localhost:8788/v1/route -d '{"model":"agent:code:4","messages":[{"role":"user","content":"x"}]}'
 ```
 
 You can force the classification with `agent:code:4`, the `X-Freellm-Task`
@@ -175,7 +175,7 @@ limits:
 ```bash
 docker compose -f docker/docker-compose.zerokey.yml up --build
 # → g4f sidecar + python-example plugin + router, no accounts, no keys.
-curl -s http://localhost:8787/v1/chat/completions \
+curl -s http://localhost:8788/v1/chat/completions \
   -d '{"model":"free","messages":[{"role":"user","content":"hi"}]}'
 ```
 
@@ -183,7 +183,7 @@ curl -s http://localhost:8787/v1/chat/completions \
 
 | Shape | What |
 |---|---|
-| **CLI** | `chat`, `exec`/`ask`, `route`, `models`, `probe`, `providers (list/add/remove/test)`, `notes`, `usage`/`limits`, `history`/`log` (`sessions`, `show`, `export`), `stats`, `ctl`, `env`, `wrap`, `tui`, `mode`, `config (path/show/validate/init)`, `serve` |
+| **CLI** | `chat`, `exec`/`ask`, `route`, `models`, `probe`, `providers (list/add/remove/test)`, `keys (store/set/rm)`, `notes`, `usage`/`limits`, `history`/`log` (`sessions`, `show`, `export`), `stats`, `ctl`, `env`, `wrap`, `tui`, `mode`, `config (path/show/validate/init)`, `serve` |
 | **TUI** | `szmelc-router tui` — dashboard, usage & limits, history, sessions, chat, control plane (live or local) |
 | **Server** | `POST /v1/chat/completions`, `GET /v1/models`, `GET /v1/health`, `GET /v1/notes`, `GET /v1/metrics` (Prometheus text format), `GET|POST /v1/route` (task router), `GET /v1/usage`, `GET /v1/history` (`?follow=1` SSE), `GET /v1/sessions`, `GET|PUT|PATCH /v1/control`, `DELETE /v1/cooldowns`, `GET /v1/ping`, session base URL `/s/<id>/v1` — plus middleware: logging → CORS → auth (bearer, constant-time) → rate-limit → usage journal → panic-recover |
 | **Go library** | `pkg/router` — embed the whole fallback engine in your Go service in < 30 lines; reference: [`example/embed.go`](example/embed.go) |
@@ -193,7 +193,9 @@ curl -s http://localhost:8787/v1/chat/completions \
 ## Config
 
 Three layers: embedded defaults → `~/.config/szmelc/config.yaml` (or
-`$FREELLM_CONFIG`) → env + `.env`, with `${VAR:-default}` expansion. Full
+`$FREELLM_CONFIG`) → env + `.env`, with `${VAR:-default}` expansion. Keys can
+come from an external secret store (keyring, pass) via `secrets:` — see
+`szmelc-router keys`. Full
 reference: [docs/config-reference.md](docs/config-reference.md).
 
 ```yaml
@@ -204,7 +206,7 @@ providers:
   - {name: pollinations, impl: openailike, base_url: https://text.pollinations.ai/openai, kind: keyless}
   - {name: ollama,    impl: ollama,     base_url: ${OLLAMA_BASE_URL:-http://localhost:11434}, kind: local}
   - {name: myscraper, impl: plugin, command: ["python3", "/opt/myscraper/server.py"], kind: plugin}
-server: {host: 0.0.0.0, port: 8787, auth: {mode: none}}
+server: {host: 127.0.0.1, port: 8788, auth: {mode: none}}   # LAN: host 0.0.0.0 + auth.mode bearer
 ```
 
 Free-tier notes for every source live in `defaults/providers.yaml`
@@ -218,6 +220,7 @@ notes`, `models --tier`, and `GET /v1/notes`.
 | [docs/agentic.md](docs/agentic.md) | the agentic task router: classification, tiers, rules, overrides, config |
 | [docs/control-and-observability.md](docs/control-and-observability.md) | ledger, usage & limits, history, sessions, control profiles (∞ auto / ⛭ control), hooks, `exec`/`env`/`wrap`, TUI |
 | [docs/integrations.md](docs/integrations.md) | copy-paste blocks: OpenAI py/JS SDK, curl, Claude Code, Open WebUI, LibreChat, LiteLLM, MCP, Go embed |
+| [docs/account-provisioning.md](docs/account-provisioning.md) | `accounts`: the sign-up agent for free-tier keys, services list, batch queue of captchas/SMS/2FA |
 | [docs/adding-a-source.md](docs/adding-a-source.md) | the two supported onboarding paths (config line / plugin) |
 | [docs/plugin-protocol.md](docs/plugin-protocol.md) | stdio JSON-RPC spec + minimal reference impl |
 | [docs/config-reference.md](docs/config-reference.md) | full config schema, generated from `internal/config` |

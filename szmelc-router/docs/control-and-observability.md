@@ -82,7 +82,8 @@ declared limits become a **client-side budget**. A provider that has used up
 its budget, or that reported `remaining-requests: 0` before its reset time, is
 skipped instead of being called and earning a 429.
 
-Status values: `ok`, `cooldown`, `limit`, `disabled`, `unavailable`, `no key`.
+Status values: `ok`, `cooldown`, `limit`, `disabled`, `unavailable`, `no key`, `no credit`
+(the provider's last answer was HTTP 402; the next success clears it).
 
 ## History
 
@@ -106,7 +107,7 @@ szmelc-router --json history --since today     # JSONL for jq
 A session groups every call one tool or run makes. You can tag calls with a
 session in several ways:
 
-- base URL `http://host:8787/s/<session>/v1`. This works with any OpenAI
+- base URL `http://host:8788/s/<session>/v1`. This works with any OpenAI
   client and needs no custom headers.
 - header `X-Freellm-Session: <id>`, or `metadata.session` in the request body
 - `exec --session <id>`, or `$FREELLM_SESSION` (read by `chat` and `exec`)
@@ -136,6 +137,7 @@ control:
   max_attempts: 0        # upstream calls per request (0 = policies default)
   max_wait_s: 900        # forever mode: stop waiting after 15 min (0 = until cancelled)
   escalate: auto         # route tried once the chain is exhausted ("" = none)
+  refusal_local: ollama/srchmnmichael/Qwen3.8-Uncensored:q4_K_M   # refused answers ("" = none)
   hooks:
     pre_call:  [/usr/local/bin/llm-guard]   # veto / rewrite every call
     post_call: [/usr/local/bin/llm-audit]   # fire-and-forget audit
@@ -147,6 +149,18 @@ cancelled (client disconnect, Ctrl-C, `exec --deadline`), or when
 `max_wait_s` is reached. It never retries a stream that has already sent its
 first byte, because those bytes cannot be taken back. It waits for the
 soonest cooldown, clamped to 1–60 s per round.
+
+It also gives up at once, after one try of the `escalate` target, when every
+chain entry failed in a way no wait can fix: a 4xx client error other than
+408/409/425/429 (Z.ai `1211` unknown model, bad key, 404), or a 429 whose
+body says the account has no balance left (Z.ai `1113`, OpenAI
+`insufficient_quota`). The caller gets the upstream message straight away
+instead of waiting until it times out, with a status SDKs do not retry:
+402 `billing_error` for no balance, 400 `invalid_request_error` for the rest
+(also outside forever mode, when every entry failed this way). Unavailable
+or gated entries still count as "may recover", so forever keeps waiting for them. Such an entry is remembered while it
+cools down (no-balance 429s get the long cooldown, like other 4xx), so later
+requests fail fast too; any success clears it.
 
 ### Changing it
 
@@ -160,9 +174,31 @@ szmelc-router ctl disable groq mistral | enable groq | enable all
 szmelc-router ctl allow ollama | allow --clear
 szmelc-router ctl fallback off | forever on | limits on   # or "default"
 szmelc-router ctl max-attempts 3 | max-wait 10m | escalate free | escalate none
+szmelc-router ctl refusal-local ollama/qwen3.8:27b | refusal-local off | refusal-local default
 szmelc-router ctl hook pre ./guard.sh | hook pre --clear   # config file only; restart to apply
 szmelc-router ctl cooldowns | cooldowns clear [provider/model]
 ```
+
+### Refusals: the local model
+
+A non-streamed answer that reads as a refusal ("I can't help with that",
+"I'm sorry, but I cannot assist", "As an AI…", "抱歉，我无法…", "Przykro mi,
+ale nie mogę…"; `internal/refusal`, only short answers that open with one) is
+asked once more of `refusal_local`, by default the uncensored model on the
+local GPU (`ollama/srchmnmichael/Qwen3.8-Uncensored:q4_K_M`). The answer
+carries `X-Freellm-Fallback-Reason: declined`, `X-Freellm-Routed-Via` names the local
+model, and the ledger trail says `<via>: declined, asked <local>`. It does not
+happen:
+
+- for streams (the refusal has gone out already), or when `fallback` is off;
+- when the provider is not configured, disabled (`ctl disable ollama`), not in
+  the allow-list, or itself gave the refusal;
+- while the GPU quiet gate is closed: `$XDG_RUNTIME_DIR/gpu-gate.json` says
+  `{"open":false,…}` (a Steam game runs or notifications are paused; the
+  `gpu-gate` service of Agentic-101 writes it, no file = open, an unreadable
+  file = closed).
+
+When the local model fails, the original answer stands.
 
 The same is available over HTTP. `GET /v1/control` returns the settings and
 the effective behaviour. `PUT` replaces the settings. `PATCH` merges a
@@ -178,8 +214,8 @@ clears cooldowns.
 >   `server.auth.mode` is `none`, the endpoints that change behaviour or
 >   return logged content answer `127.0.0.1`/`::1` only:
 >   `PUT/PATCH /v1/control`, `DELETE /v1/cooldowns`, `/v1/history` and
->   `/v1/sessions`. The default bind is `0.0.0.0`. To use them from another
->   host, enable bearer auth. Behind a reverse proxy every client looks like
+>   `/v1/sessions`. The default bind is `127.0.0.1`. To use them from another
+>   host, bind a LAN address (`--host 0.0.0.0`) and enable bearer auth. Behind a reverse proxy every client looks like
 >   loopback, so put auth in front of the proxy.
 
 You can also override per request. Overrides do not touch the operator-wide
@@ -188,7 +224,7 @@ state (pause, disabled, allow, hooks):
 | header | effect |
 |---|---|
 | `X-Freellm-Profile: auto\|control\|balanced` | profile for this call (also `metadata.profile`) |
-| `X-Freellm-Fallback: off` | no fallback |
+| `X-Freellm-Fallback: off` | no fallback: one chain entry, and an unknown model gets 404 `model_not_found` instead of a substitute |
 | `X-Freellm-Forever: on` | retry until answered |
 | `X-Freellm-Max-Attempts: 3` | attempt budget |
 | `X-Freellm-Tags: team=a,job=42` | free-form tags in the ledger and hook payloads |
@@ -227,7 +263,7 @@ answer=$(szmelc-router exec -q "one word: capital of France") || exit $?
 git diff | szmelc-router ask -m code "review this diff"
 szmelc-router exec -f spec.md -f main.go "find the bug" --json | jq -r .text
 szmelc-router exec --profile auto --deadline 1h "…"        # never give up within 1h
-szmelc-router exec --profile control -m groq/llama-3.3-70b-versatile "…"
+szmelc-router exec --profile control -m groq/openai/gpt-oss-120b "…"
 ```
 
 `exec` reads piped stdin as context. If a harness keeps a stdin pipe open

@@ -3,8 +3,10 @@ package core
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -19,6 +21,10 @@ type Router struct {
 	maxAtt    int            // max total stream attempts
 	onErr     func(via string, err error)
 	onAttempt func(ctx context.Context, a AttemptInfo)
+	// fatal remembers, per via, the last permanent failure (IsPermanent)
+	// that put it on cooldown, so a later walk that only finds the entry
+	// cooling down still knows waiting will not help. via → *UpstreamErr.
+	fatal sync.Map
 }
 
 // RouterOpts configures a Router.
@@ -69,6 +75,9 @@ type RouteResult struct {
 	FullText string      // full text (accumulated from TextSink)
 	Attempts int         // upstream calls made (including failed ones)
 	Trail    []string    // entries skipped or failed before Via served
+	// Fallback is why Via is not the route's own answer: "declined" when
+	// the route's answer was a refusal and the local model answered.
+	Fallback string
 }
 
 // Route resolves the chain and walks it in order, returning the first
@@ -89,6 +98,13 @@ func (r *Router) Route(ctx context.Context, sel ModelSelector, req *ChatRequest,
 		}
 		chain = r.policy.Resolve(ctx, sel, known)
 	}
+	opts := CallOptionsFrom(ctx)
+	if opts.Strict && len(sel.Chain) == 0 {
+		if ep, ok := r.policy.(ExactPolicy); ok && !ep.Matches(sel) {
+			return nil, &ChainError{Trail: []string{sel.Name + ": unknown model"},
+				Last: &UnknownModelError{Name: sel.Name}, Permanent: true}
+		}
+	}
 	if len(chain) == 0 {
 		return nil, fmt.Errorf("router: no chain resolved for selector %q", sel.Name)
 	}
@@ -106,7 +122,6 @@ func (r *Router) Route(ctx context.Context, sel ModelSelector, req *ChatRequest,
 	chain = deduped
 
 	// 2. Walk through providers with retry/cooldown logic.
-	opts := CallOptionsFrom(ctx)
 	if opts.MaxEntries > 0 && len(chain) > opts.MaxEntries {
 		chain = chain[:opts.MaxEntries]
 	}
@@ -118,6 +133,9 @@ func (r *Router) Route(ctx context.Context, sel ModelSelector, req *ChatRequest,
 	var lastErr error
 	var lastErrs []string
 	var soonest time.Duration
+	// permanent stays true while every entry walked so far failed in a way
+	// waiting cannot fix (see ChainError.Permanent).
+	permanent := true
 	noteCooldown := func(d time.Duration) {
 		if d > 0 && (soonest == 0 || d < soonest) {
 			soonest = d
@@ -146,6 +164,7 @@ func (r *Router) Route(ctx context.Context, sel ModelSelector, req *ChatRequest,
 				}
 				lastErr = NewUpstreamErr(0, provName, modelID, why, nil)
 				lastErrs = append(lastErrs, via+": "+why)
+				permanent = false
 				continue
 			}
 		}
@@ -159,6 +178,7 @@ func (r *Router) Route(ctx context.Context, sel ModelSelector, req *ChatRequest,
 			}
 			lastErr = NewUpstreamErr(0, provName, modelID, availReason, nil)
 			lastErrs = append(lastErrs, via+": "+availReason)
+			permanent = false
 			continue
 		}
 
@@ -166,8 +186,18 @@ func (r *Router) Route(ctx context.Context, sel ModelSelector, req *ChatRequest,
 		if r.cooldown.Has(ctx, via) {
 			remaining := r.cooldown.Remaining(ctx, via)
 			noteCooldown(remaining)
+			if f, ok := r.fatal.Load(via); ok {
+				// Cooling down after a permanent failure: report that (same
+				// status and message), not a bare cooldown that invites the
+				// caller to wait.
+				ue := f.(*UpstreamErr)
+				lastErr = NewUpstreamErr(ue.Status, provName, modelID, ue.Msg, nil)
+				lastErrs = append(lastErrs, fmt.Sprintf("%s: HTTP %d %s (cooldown %s)", via, ue.Status, ue.Msg, remaining))
+				continue
+			}
 			lastErr = NewUpstreamErr(429, provName, modelID, "in cooldown ("+remaining.String()+")", nil)
 			lastErrs = append(lastErrs, via+": cooldown ("+remaining.String()+")")
+			permanent = false
 			continue
 		}
 
@@ -177,9 +207,11 @@ func (r *Router) Route(ctx context.Context, sel ModelSelector, req *ChatRequest,
 			maxTry = 2
 		}
 
+		entryFatal := false
 		for attempt := 1; attempt <= maxTry; attempt++ {
 			if attempts >= maxAtt {
 				lastErrs = append(lastErrs, "max attempts reached")
+				entryFatal = false
 				break
 			}
 			attempts++
@@ -222,6 +254,7 @@ func (r *Router) Route(ctx context.Context, sel ModelSelector, req *ChatRequest,
 			if err == nil {
 				// Success!
 				r.cooldown.Forget(ctx, via)
+				r.fatal.Delete(via)
 				fullText := ""
 				if hasOut {
 					fullText = textBuf.String()
@@ -250,21 +283,48 @@ func (r *Router) Route(ctx context.Context, sel ModelSelector, req *ChatRequest,
 				r.onErr(via, err)
 			}
 
+			// 508 Loop Detected: the upstream is a Szmelc layer this request
+			// already went through. That says nothing about its health: no
+			// cooldown, no retry, on to the next entry.
+			if isUp && ue.Status == http.StatusLoopDetected {
+				info.Err = err
+				r.observe(ctx, info)
+				entryFatal = false
+				break
+			}
+			entryFatal = IsPermanent(err)
+			if entryFatal {
+				r.fatal.Store(via, ue)
+			} else {
+				r.fatal.Delete(via)
+			}
+
 			// Apply cooldown.
 			cd := r.cooldownFor(err)
+			// A provider may cap its own cooldowns (CooldownCap): a failure
+			// class worth an hour elsewhere is minutes for a source that
+			// recovers on its own.
+			if c, ok := prov.(CooldownCap); ok {
+				if max := c.MaxCooldown(); max > 0 && cd > max {
+					cd = max
+				}
+			}
 			r.cooldown.Set(ctx, via, cd)
 			noteCooldown(cd)
 			info.Err, info.Cooldown = err, cd
 			r.observe(ctx, info)
 
 			// 4xx (non-429/408): don't retry same provider.
-			if isUp && ue.Status >= 400 && ue.Status < 500 && ue.Status != 429 && ue.Status != 408 {
+			if entryFatal || isUp && ue.Status >= 400 && ue.Status < 500 && ue.Status != 429 && ue.Status != 408 {
 				break
 			}
 		}
+		if !entryFatal {
+			permanent = false
+		}
 	}
 
-	return nil, &ChainError{Entries: len(chain), Attempts: attempts, Trail: lastErrs, Last: lastErr, Soonest: soonest}
+	return nil, &ChainError{Entries: len(chain), Attempts: attempts, Trail: lastErrs, Last: lastErr, Soonest: soonest, Permanent: permanent}
 }
 
 func (r *Router) observe(ctx context.Context, a AttemptInfo) {

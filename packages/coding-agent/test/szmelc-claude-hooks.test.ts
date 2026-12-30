@@ -8,7 +8,7 @@ import { readClaudeSettings } from "../src/szmelc/claude-settings.ts";
 let root: string;
 
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "szmelc-hooks-"));
+	root = mkdtempSync(join(tmpdir(), "szmelc-code-hooks-"));
 });
 
 afterEach(() => {

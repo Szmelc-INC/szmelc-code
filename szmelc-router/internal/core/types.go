@@ -10,6 +10,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -85,6 +86,15 @@ type Provider interface {
 
 	// Kinds returns the transport kind(s) of this provider.
 	Kinds() []Kind
+}
+
+// CooldownCap is implemented by providers that want their cooldowns kept
+// short: a web-AI sidecar reports its own failures as plain 4xx/5xx, which
+// the status-class policy would cool for the long default (an hour) — far
+// past the moment the site is usable again. MaxCooldown caps every
+// cooldown this provider gets; 0 means no cap.
+type CooldownCap interface {
+	MaxCooldown() time.Duration
 }
 
 // ---------------------------------------------------------------------------
@@ -213,6 +223,38 @@ type RoutePolicy interface {
 // every chat request.
 type KnownModelsPolicy interface {
 	UsesKnownModels() bool
+}
+
+// ExactPolicy is an optional RoutePolicy extension. Matches reports whether
+// sel names something the policy knows (a route alias, a provider, a
+// provider/model, a model in a route) rather than falling through to the
+// default route. Strict calls (CallOptions.Strict) refuse a selector that does
+// not match instead of answering it with a substitute model.
+type ExactPolicy interface {
+	Matches(sel ModelSelector) bool
+}
+
+// UnknownModelError is returned (as ChainError.Last) by a strict Route call
+// whose selector names no known route, provider or model.
+type UnknownModelError struct {
+	Name string
+}
+
+func (e *UnknownModelError) Error() string {
+	return fmt.Sprintf("model %q is not known to this router (fallback off: no substitute model)", e.Name)
+}
+
+// AsUnknownModel reports whether err is, wraps, or is a ChainError ending in
+// an *UnknownModelError.
+func AsUnknownModel(err error) (*UnknownModelError, bool) {
+	var ue *UnknownModelError
+	if errors.As(err, &ue) {
+		return ue, true
+	}
+	if ce, ok := AsChainError(err); ok && errors.As(ce.Last, &ue) {
+		return ue, true
+	}
+	return nil, false
 }
 
 // SemanticRouteHook is an extension point for "route by prompt content"

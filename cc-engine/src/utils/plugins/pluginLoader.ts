@@ -121,7 +121,7 @@ import {
   isPluginZipCacheEnabled,
 } from './zipCache.js'
 
-// szmelc: ZCode ecosystem compat — recognize .zcode-plugin/ and
+// szmelc-code: ZCode ecosystem compat — recognize .zcode-plugin/ and
 // .codex-plugin/ manifest directories (ZCode recognizes .claude-plugin
 // itself, so interop is bidirectional). See docs/AMALGAM.md.
 const PLUGIN_MANIFEST_DIRS = ['.claude-plugin', '.zcode-plugin', '.codex-plugin']

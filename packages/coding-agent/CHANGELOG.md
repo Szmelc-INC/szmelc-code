@@ -4,6 +4,7 @@
 
 ### Added
 
+- Rolling compaction in the `context-ledger` experiment (szmelc-code): above 32k context tokens the oldest raw 8k become a very short one-liner, above 64k the oldest 16k a longer one, written in the background by `rollingCompaction.model` (`same`, `none`, or `provider/model`) without blocking the agent. Every line is appended to `<session>.session.md`, which comes back into context after a full compaction or `/new`. Thresholds, span sizes, model and memory file are in `/settings` → Context and under `rollingCompaction` in `settings.json`
 - Extension packages can now show their changelog after an update. Pi reads `pi.changelogPath` from the package's `package.json`, or `CHANGELOG.md` in the package root, and on the next fresh launch shows entries newer than the last seen version under "Extension Updates". The `collapseChangelog` setting condenses this to one line per package ([#5958](https://github.com/earendil-works/pi/issues/5958), [#8790](https://github.com/earendil-works/pi/pull/8790))
 - `pi.exec()` accepts a `maxBuffer` option that limits stdout and stderr combined, and its result has a `truncated` field that is true when output exceeded the limit ([#11360](https://github.com/earendil-works/pi/issues/11360))
 - Device-code login (for example GitHub Copilot) now opens the verification page and copies the code when you press Enter. Providers can turn either action off with `openBrowserOnConfirm: false` or `copyCodeOnConfirm: false` ([#9282](https://github.com/earendil-works/pi/issues/9282), [#9301](https://github.com/earendil-works/pi/pull/9301))
@@ -12,6 +13,7 @@
 
 ### Changed
 
+- Default models that providers retired were replaced (szmelc-code): Mistral `mistral-medium-latest`, OpenCode `kimi-k3`, Ant Ling `Ling-3.1-flash`, Radius `deepseek-v4.1-flash`, Cloudflare Workers AI and AI Gateway `@cf/zai-org/glm-5.3`.
 - Tightened system prompt
 - `pi update` for installs from the pi.dev installer no longer passes `--min-release-age=0` to `npm ci`. The release lockfile pins every package, so the flag had no effect, and security scanners that block it stopped the update ([#11262](https://github.com/earendil-works/pi/issues/11262))
 - `/model` and `/scoped-models` now show a model's name next to its ID when the name adds words the ID lacks, such as a renamed `models.json` override ([#5916](https://github.com/earendil-works/pi/issues/5916), [#11347](https://github.com/earendil-works/pi/pull/11347))
@@ -19,6 +21,7 @@
 
 ### Fixed
 
+- `--preset ollama` and `--preset auto` (szmelc-code) no longer start on `ollama/llama3.2:3b` when Ollama is down or has no models. They warn and use a cloud route: `wrapi/auto`, else szmelc-router `auto`.
 - Updated glob matching to prevent denial of service from amplified glob patterns.
 - Fixed a saved "Do not trust" decision being ignored for projects without trust-requiring resources, for example a folder with only `AGENTS.md`. pi auto-trusted such projects, so `ctx.isProjectTrusted()` returned true and package commands treated them as trusted. A saved decision in `trust.json` now takes precedence; auto-trust applies only when no decision is saved ([#10947](https://github.com/earendil-works/pi/issues/10947))
 - Fixed `Shift+Enter` queueing a follow-up instead of inserting a newline in Apple Terminal setups that send `ESC` + Return. pi now checks the local Shift key state for that sequence, as it already did for plain Return; `Alt+Enter` without Shift still queues a follow-up ([#11559](https://github.com/earendil-works/pi/issues/11559))

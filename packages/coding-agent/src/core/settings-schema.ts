@@ -26,6 +26,73 @@ const CompactionSettingsSchema = Type.Object({
 	),
 });
 
+const RC = SETTINGS_DEFAULTS.rollingCompaction;
+
+const RollingCompactionSettingsSchema = Type.Object(
+	{
+		enabled: Type.Optional(
+			Type.Boolean({
+				description: "Rolling compaction while the context-ledger experiment is on.",
+				default: RC.enabled,
+			}),
+		),
+		model: Type.Optional(
+			Type.String({
+				description:
+					'Model that writes the one-liners: "same" (the session\'s model), "none" (extractive, no model), or "provider/modelId".',
+				default: RC.model,
+			}),
+		),
+		shortAt: Type.Optional(
+			nonNegativeSafeInteger({ description: "Context tokens above which short lines start.", default: RC.shortAt }),
+		),
+		shortSpan: Type.Optional(
+			nonNegativeSafeInteger({ description: "Raw tokens one short line replaces.", default: RC.shortSpan }),
+		),
+		shortWords: Type.Optional(
+			nonNegativeSafeInteger({ description: "Words per short line.", default: RC.shortWords }),
+		),
+		longAt: Type.Optional(
+			nonNegativeSafeInteger({
+				description: "Context tokens above which long lines take over.",
+				default: RC.longAt,
+			}),
+		),
+		longSpan: Type.Optional(
+			nonNegativeSafeInteger({ description: "Raw tokens one long line replaces.", default: RC.longSpan }),
+		),
+		longWords: Type.Optional(nonNegativeSafeInteger({ description: "Words per long line.", default: RC.longWords })),
+		keepRecentTokens: Type.Optional(
+			nonNegativeSafeInteger({ description: "Latest tokens that always stay raw.", default: RC.keepRecentTokens }),
+		),
+		memoryFile: Type.Optional(
+			Type.String({
+				description: "Session memory file; empty = <session file>.session.md. {session} expands to the session id.",
+				default: RC.memoryFile,
+			}),
+		),
+		reinject: Type.Optional(
+			Type.Boolean({
+				description: "Bring the memory file back after a full compaction or /new.",
+				default: RC.reinject,
+			}),
+		),
+		reinjectMaxTokens: Type.Optional(
+			nonNegativeSafeInteger({ description: "Most tokens of memory brought back.", default: RC.reinjectMaxTokens }),
+		),
+		timeoutMs: Type.Optional(
+			nonNegativeSafeInteger({
+				description: "Time one line may take before the extractive fallback.",
+				default: RC.timeoutMs,
+			}),
+		),
+	},
+	{
+		description:
+			"Rolling compaction (context-ledger experiment): the oldest raw span becomes a one-liner written in the background.",
+	},
+);
+
 const BranchSummarySettingsSchema = Type.Object({
 	reserveTokens: Type.Optional(
 		Type.Number({
@@ -172,6 +239,18 @@ const LocalModelsSettingsSchema = Type.Object({
 	),
 	lmStudio: Type.Optional(Type.Boolean({ description: "Look for an LM Studio server.", default: true })),
 	vllm: Type.Optional(Type.Boolean({ description: "Look for a vLLM server.", default: true })),
+	wrapi: Type.Optional(
+		Type.Boolean({
+			description: "Look for a WRAPI daemon (free web AI chats: Google AI Mode, ChatGPT, Mercury, …).",
+			default: true,
+		}),
+	),
+	szmelcRouter: Type.Optional(
+		Type.Boolean({
+			description: "Look for szmelc-router, the Szmelc stack's one endpoint (route aliases and WRAPI's web chats).",
+			default: true,
+		}),
+	),
 });
 
 function codemodeMode(options?: TSchemaOptions) {
@@ -274,6 +353,7 @@ export const SettingsSchema = Type.Object(
 		),
 		theme: Type.Optional(Type.String()),
 		compaction: Type.Optional(CompactionSettingsSchema),
+		rollingCompaction: Type.Optional(RollingCompactionSettingsSchema),
 		branchSummary: Type.Optional(BranchSummarySettingsSchema),
 		retry: Type.Optional(RetrySettingsSchema),
 		hideThinkingBlock: Type.Optional(Type.Boolean({ default: SETTINGS_DEFAULTS.hideThinkingBlock })),

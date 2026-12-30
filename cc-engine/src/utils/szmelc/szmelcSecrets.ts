@@ -1,8 +1,8 @@
-// src/utils/szmelc/szmelcSecrets.ts
+// src/utils/szmelc-code/szmelcSecrets.ts
 //
-// szmelc secret discovery and store. /secrets scans the environment for
+// szmelc-code secret discovery and store. /secrets scans the environment for
 // API keys and tokens, classifies them by provider, and imports chosen
-// entries into ~/.szmelc/secrets.env (chmod 600). bin/szmelc sources that
+// entries into ~/.szmelc/secrets.env (chmod 600). bin/szmelc-code sources that
 // store before starting the engines and the router, so imported keys
 // "attach" themselves to szmelc-router: its sources read well-known key_env
 // names (DEEPSEEK_API_KEY, DASHSCOPE_API_KEY, ZAI_API_KEY, ...). Values are
@@ -25,7 +25,7 @@ export type DiscoveredSecret = {
 } & SecretProviderInfo
 
 export function secretsStorePath(): string {
-  return join(homedir(), '.szmelc', 'secrets.env')
+  return join(homedir(), '.szmelc-code', 'secrets.env')
 }
 
 /**
@@ -119,11 +119,11 @@ export function discoverSecrets(): DiscoveredSecret[] {
 
 function ensureStore(): string {
   const path = secretsStorePath()
-  mkdirSync(join(homedir(), '.szmelc'), { recursive: true })
+  mkdirSync(join(homedir(), '.szmelc-code'), { recursive: true })
   if (!existsSync(path)) {
     writeFileSync(
       path,
-      '# szmelc secret store — sourced by bin/szmelc before engines/router start.\n',
+      '# szmelc-code secret store — sourced by bin/szmelc-code before engines/router start.\n',
       { mode: 0o600 },
     )
   }

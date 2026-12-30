@@ -116,7 +116,7 @@ export function isLedger(details: unknown): details is Ledger {
 export function renderLedger(ledger: Ledger): string {
 	const sections = [
 		"# Work ledger",
-		"szmelc rebuilt this from the session record. It replaces the conversation before this point.",
+		"szmelc-code rebuilt this from the session record. It replaces the conversation before this point.",
 		`## Goal (the user's first message, verbatim)\n\n${ledger.goal || "(none)"}`,
 	];
 	if (ledger.earlierSummary) sections.push(`## Earlier summary\n\n${ledger.earlierSummary}`);

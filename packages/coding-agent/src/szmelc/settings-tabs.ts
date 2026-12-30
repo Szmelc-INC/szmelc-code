@@ -17,7 +17,7 @@ import { theme } from "../modes/interactive/theme/theme.ts";
 /** The tabs of /settings. */
 export type SettingsTabId = "general" | "interface" | "models" | "context" | "network" | "local" | "experiments";
 
-/** A setting szmelc adds to /settings: its tab, its list item, and what choosing a value does. */
+/** A setting szmelc-code adds to /settings: its tab, its list item, and what choosing a value does. */
 export interface ExtraSettingItem {
 	tab: SettingsTabId;
 	item: SettingItem;

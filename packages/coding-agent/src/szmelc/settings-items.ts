@@ -1,9 +1,10 @@
-// The settings szmelc adds to /settings: ones settings.json already accepts but upstream shows no UI for,
+// The settings szmelc-code adds to /settings: ones settings.json already accepts but upstream shows no UI for,
 // the local model servers, and the experimental features.
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { Container, Input, Spacer, Text } from "@earendil-works/pi-tui";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "../core/defaults.ts";
 import type { SettingsManager } from "../core/settings-manager.ts";
+import { resolveRollingConfig } from "../extensions/context-ledger/rolling.ts";
 import { theme } from "../modes/interactive/theme/theme.ts";
 import { EXPERIMENTS, isExperimentEnabled } from "./experiments.ts";
 import type { ExtraSettingItem, SettingsTabId } from "./settings-tabs.ts";
@@ -77,6 +78,7 @@ function contextItems({ settingsManager }: ExtraSettingsContext): ExtraSettingIt
 			[8000, 12000, 20000, 40000],
 			(value) => settingsManager.setNestedSetting("compaction", "keepRecentTokens", value),
 		),
+		...rollingItems(settingsManager),
 		choice(
 			"context",
 			"branch-summary-prompt",
@@ -85,6 +87,82 @@ function contextItems({ settingsManager }: ExtraSettingsContext): ExtraSettingIt
 			settingsManager.getBranchSummarySkipPrompt() ? "skip" : "ask",
 			["ask", "skip"],
 			(value) => settingsManager.setNestedSetting("branchSummary", "skipPrompt", value === "skip"),
+		),
+	];
+}
+
+/** Rolling compaction, part of the context-ledger experiment. */
+function rollingItems(settingsManager: SettingsManager): ExtraSettingItem[] {
+	const rolling = resolveRollingConfig(settingsManager.getSettings());
+	const tier = (name: "short" | "long") => rolling.tiers.find((t) => t.name === name);
+	const set = (key: string, value: unknown) => settingsManager.setNestedSetting("rollingCompaction", key, value);
+	const off = "off";
+	return [
+		toggle(
+			"context",
+			"rolling-compaction",
+			"Rolling compaction",
+			"With the Endless context experiment on: the oldest raw history becomes one-liners written in the background, and every line goes to the session memory file.",
+			rolling.enabled,
+			(enabled) => set("enabled", enabled),
+		),
+		choice(
+			"context",
+			"rolling-compaction-model",
+			"Rolling compaction model",
+			"Model that writes the one-liners: 'same' (the session's model, no model swap on one GPU), 'none' (extractive, no model), or provider/model. Local models wait for the GPU quiet gate.",
+			rolling.model,
+			withCurrent(["same", "none", "ollama/qwen3.5:4b", "ollama/lfm3:latest"], rolling.model),
+			(value) => set("model", value),
+		),
+		tokens(
+			"rolling-compaction-short-at",
+			"Rolling: short lines from",
+			"Context tokens above which the oldest short span becomes a very short line.",
+			tier("short")?.at ?? 0,
+			[16384, 32768, 49152],
+			(value) => set("shortAt", value),
+		),
+		tokens(
+			"rolling-compaction-short-span",
+			"Rolling: short span",
+			"Raw tokens one short line replaces.",
+			tier("short")?.span ?? 0,
+			[4096, 8192, 12288],
+			(value) => set("shortSpan", value),
+		),
+		choice(
+			"context",
+			"rolling-compaction-long-at",
+			"Rolling: long lines from",
+			"Context tokens above which the oldest long span becomes a longer line; 'off' keeps short lines only.",
+			tier("long") ? String(tier("long")?.at) : off,
+			withCurrent([off, "49152", "65536", "98304"], tier("long") ? String(tier("long")?.at) : off),
+			(value) => set("longAt", value === off ? 0 : Number(value)),
+		),
+		tokens(
+			"rolling-compaction-long-span",
+			"Rolling: long span",
+			"Raw tokens one long line replaces.",
+			tier("long")?.span ?? settingsManager.getSettings().rollingCompaction?.longSpan ?? 16384,
+			[8192, 16384, 24576],
+			(value) => set("longSpan", value),
+		),
+		tokens(
+			"rolling-compaction-keep-recent",
+			"Rolling: keeps recent",
+			"Tokens of the latest messages that always stay raw.",
+			rolling.keepRecentTokens,
+			[8192, 16384, 24576],
+			(value) => set("keepRecentTokens", value),
+		),
+		toggle(
+			"context",
+			"rolling-compaction-reinject",
+			"Rolling: bring memory back",
+			"After a full compaction or /new, the newest lines of the session memory file come back into context.",
+			rolling.reinject,
+			(enabled) => set("reinject", enabled),
 		),
 	];
 }

@@ -148,6 +148,95 @@
         }
       }
     },
+    "rollingCompaction": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Rolling compaction while the context-ledger experiment is on.",
+          "default": true
+        },
+        "model": {
+          "type": "string",
+          "description": "Model that writes the one-liners: \"same\" (the session's model), \"none\" (extractive, no model), or \"provider/modelId\".",
+          "default": "same"
+        },
+        "shortAt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Context tokens above which short lines start.",
+          "default": 32768
+        },
+        "shortSpan": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Raw tokens one short line replaces.",
+          "default": 8192
+        },
+        "shortWords": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Words per short line.",
+          "default": 20
+        },
+        "longAt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Context tokens above which long lines take over.",
+          "default": 65536
+        },
+        "longSpan": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Raw tokens one long line replaces.",
+          "default": 16384
+        },
+        "longWords": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Words per long line.",
+          "default": 60
+        },
+        "keepRecentTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Latest tokens that always stay raw.",
+          "default": 16384
+        },
+        "memoryFile": {
+          "type": "string",
+          "description": "Session memory file; empty = <session file>.session.md. {session} expands to the session id.",
+          "default": ""
+        },
+        "reinject": {
+          "type": "boolean",
+          "description": "Bring the memory file back after a full compaction or /new.",
+          "default": true
+        },
+        "reinjectMaxTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Most tokens of memory brought back.",
+          "default": 8192
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Time one line may take before the extractive fallback.",
+          "default": 180000
+        }
+      },
+      "description": "Rolling compaction (context-ledger experiment): the oldest raw span becomes a one-liner written in the background."
+    },
     "branchSummary": {
       "type": "object",
       "properties": {
@@ -686,6 +775,16 @@
         "vllm": {
           "type": "boolean",
           "description": "Look for a vLLM server.",
+          "default": true
+        },
+        "wrapi": {
+          "type": "boolean",
+          "description": "Look for a WRAPI daemon (free web AI chats: Google AI Mode, ChatGPT, Mercury, …).",
+          "default": true
+        },
+        "szmelcRouter": {
+          "type": "boolean",
+          "description": "Look for szmelc-router, the Szmelc stack's one endpoint (route aliases and WRAPI's web chats).",
           "default": true
         }
       }

@@ -170,6 +170,7 @@ export type NestedSettingsField =
 	| "localModels"
 	| "markdown"
 	| "retry"
+	| "rollingCompaction"
 	| "terminal";
 
 export interface SettingsManagerCreateOptions {

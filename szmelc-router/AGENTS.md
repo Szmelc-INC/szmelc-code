@@ -134,7 +134,7 @@ defaults, then `${ENV_VAR}` expansion + a `.env` loader.
 
 ```yaml
 routes:                      # alias -> ordered chain (data, mirrors old DEFAULT_ALIASES)
-  auto:  [google/gemini-2.5-flash, groq/llama-3.3-70b-versatile, …]
+  auto:  [google/gemini-2.5-flash, groq/openai/gpt-oss-120b, …]
   free:  [g4fbridge/gpt-4o-mini, ollama/llama3.2:3b]
   …
 providers:                   # every source is a config entry (none hardcoded)
@@ -142,7 +142,7 @@ providers:                   # every source is a config entry (none hardcoded)
   - {name: pollinations,impl: openailike, base_url: https://text.pollinations.ai/openai, kind: keyless}
   - {name: ollama,      impl: ollama,     base_url: ${OLLAMA_BASE_URL:-http://localhost:11434}, kind: local}
   - {name: g4fbridge,   impl: g4fbridge,  base_url: https://api.g4f.dev/v1, kind: keyless}
-server: {host: 0.0.0.0, port: 8787, auth: {mode: none|bearer, keys: []}}
+server: {host: 127.0.0.1, port: 8788, auth: {mode: none|bearer, keys: []}}
 policies: {cooldown_short_s: 30, cooldown_long_s: 3600, retry_same: false, max_chain_attempts: 6}
 catalog: {sources: [providers, embedded, {remote: https://freellmapi.co/models}]}
 logging: {level: info, format: json|pretty, file: ""}
@@ -264,7 +264,7 @@ all `--help` texts complete; `make install` gives a working binary;
     non-streaming exact OpenAI shapes (chunk `chat.completion.chunk`, `[DONE]`,
     non-stream `chat.completion` with `usage` when upstream provides tokens,
     `-1` otherwise), tool-call chunks, error envelope on failure.
-    Extra non-breaking header `X-Freellm-Routed-Via: groq/llama-3.3-70b-versatile`.
+    Extra non-breaking header `X-Freellm-Routed-Via: groq/openai/gpt-oss-120b`.
   - `GET /v1/models` (aliases + live catalogs, `owned_by` per provider).
   - `GET /v1/health` + `/healthz` (per-provider availability — upgraded:
     include latency + last error, not just booleans).
@@ -287,7 +287,7 @@ all `--help` texts complete; `make install` gives a working binary;
   shutdown, metrics emission.
 
 **Exit criteria:** a real `openai` python or JS client with
-`base_url=http://host:8787/v1, model=auto` completes a streaming chat with
+`base_url=http://host:8788/v1, model=auto` completes a streaming chat with
 fallback across two providers; `curl /v1/health` shows per-provider detail;
 middleware order asserted in tests.
 

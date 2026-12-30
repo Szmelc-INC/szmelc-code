@@ -39,27 +39,26 @@
         in
         pkgs.callPackage ./nix/router.nix { source = self; };
 
-      # szmelc-cc (the Claude-Code-derived engine) runs from source with Bun
-      # and regenerates its stub layer on install (`bun install --cwd
-      # cc-engine`, see docs/SZMELC-FUSE.md). A hermetic Nix build would need
-      # a Bun dependency lock (bun2nix); until then the dispatcher + engine
-      # run from the checkout, and `nix build .#szmelc-router` + `. #pi`
-      # cover the compiled and npm-hermetic parts.
+      # The pi engine is the default and only shipped engine (since 2.3.0);
+      # it runs from the checkout with npm-managed deps. The optional
+      # Claude-Code-derived CC engine needs Bun and stays outside the
+      # package — a full git checkout can still run it via `--cc`
+      # (docs/SZMELC-FUSE.md).
     in
     {
       packages = forAllSystems (system: {
         default = packageFor system;
-        pi = packageFor system;
+        szmelc-code = packageFor system;
         szmelc-router = routerFor system;
       });
 
       apps = forAllSystems (system: {
         default = {
           type = "app";
-          program = "${self.packages.${system}.default}/bin/pi";
-          meta.description = "Pi coding agent (pi engine)";
+          program = "${self.packages.${system}.default}/bin/szmelc-code";
+          meta.description = "szmelc code coding agent (pi engine)";
         };
-        pi = self.apps.${system}.default;
+        szmelc-code = self.apps.${system}.default;
         szmelc-router = {
           type = "app";
           program = "${self.packages.${system}.szmelc-router}/bin/szmelc-router";
@@ -68,7 +67,7 @@
       });
 
       overlays.default = final: _previous: {
-        pi = final.callPackage ./nix/package.nix { source = self; };
+        szmelc-code = final.callPackage ./nix/package.nix { source = self; };
         szmelc-router = final.callPackage ./nix/router.nix { source = self; };
       };
     };

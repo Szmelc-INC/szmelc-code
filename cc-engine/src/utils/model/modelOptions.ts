@@ -460,7 +460,7 @@ function getKnownModelOption(model: string): ModelOption | null {
 }
 
 export function getModelOptions(fastMode = false): ModelOption[] {
-  // szmelc: when a non-first-party gateway is configured (szmelc-router,
+  // szmelc-code: when a non-first-party gateway is configured (szmelc-router,
   // local Ollama/LM Studio proxy, ...), the static Anthropic tier lists are
   // not what the endpoint can actually serve. Show only the models the
   // gateway's live /v1/models catalog reported, plus Default and any

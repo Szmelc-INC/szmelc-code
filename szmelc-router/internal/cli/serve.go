@@ -34,7 +34,7 @@ var serveCmd = &cobra.Command{
 Point any OpenAI SDK at it:
   base_url   = http://host:port/v1
   api_key    = <server key, or anything if auth.mode = none>
-  model      = "auto" | "free" | "groq/llama-3.3-70b-versatile" | …
+  model      = "auto" | "free" | "groq/openai/gpt-oss-120b" | …
 
 Endpoints:
   POST /v1/chat/completions   streaming + non-streaming, exact OpenAI shapes
@@ -97,8 +97,8 @@ func serveGrace() time.Duration {
 }
 
 func init() {
-	serveCmd.Flags().StringVar(&serveF.host, "host", "0.0.0.0", "bind address")
-	serveCmd.Flags().IntVar(&serveF.port, "port", 0, "listen port (0 = config value, default 8787)")
+	serveCmd.Flags().StringVar(&serveF.host, "host", "", "bind address (empty = config value, default 127.0.0.1; 0.0.0.0 = all interfaces, use with bearer auth)")
+	serveCmd.Flags().IntVar(&serveF.port, "port", 0, "listen port (0 = config value, default 8788)")
 	serveCmd.Flags().StringVar(&serveF.cert, "cert", "", "TLS cert file (optional)")
 	serveCmd.Flags().StringVar(&serveF.key, "key", "", "TLS key file (optional)")
 	serveCmd.Flags().Int64Var(&serveF.maxBody, "max-body-bytes", 0, "max request body bytes (0 = config, default 4 MiB)")
