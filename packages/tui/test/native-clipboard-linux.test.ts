@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { type ChildProcessWithoutNullStreams, execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,6 +27,20 @@ interface ReaderResult {
 	length?: number;
 	hash?: string;
 	error?: string;
+}
+
+// Xvfb must get an explicit, unused display number. With -displayfd alone it starts at :0 and takes
+// over any display whose abstract socket is free, which unlinks the desktop's own X socket (Hyprland's
+// Xwayland listens on path sockets only) and breaks every X11 app until the next login.
+function displayInUse(display: number): boolean {
+	const socket = `/tmp/.X11-unix/X${display}`;
+	return (
+		existsSync(`/tmp/.X${display}-lock`) ||
+		existsSync(socket) ||
+		readFileSync("/proc/net/unix", "utf8")
+			.split("\n")
+			.some((line) => line.endsWith(` @${socket}`))
+	);
 }
 
 async function startServer(
@@ -72,13 +86,25 @@ describe("native Linux clipboard", { skip: !dependenciesAvailable, timeout: 6000
 	let directory: string;
 
 	async function startX11(t: TestContext) {
-		const { child, ready } = await startServer(
-			t,
-			"Xvfb",
-			["-displayfd", "1", "-screen", "0", "640x480x24", "-nolisten", "tcp"],
-			process.env,
-		);
-		return { child, env: { ...process.env, DISPLAY: `:${ready}` } };
+		let lastError: unknown = new Error("no free X display number");
+		let tries = 0;
+		for (let display = 99; display <= 999 && tries < 5; display++) {
+			if (displayInUse(display)) continue;
+			tries++;
+			try {
+				// -displayfd only signals readiness: the number is fixed.
+				const { child, ready } = await startServer(
+					t,
+					"Xvfb",
+					[`:${display}`, "-displayfd", "1", "-screen", "0", "640x480x24", "-nolisten", "tcp"],
+					process.env,
+				);
+				return { child, env: { ...process.env, DISPLAY: `:${ready}` } };
+			} catch (error) {
+				lastError = error; // Another server may have taken the number first.
+			}
+		}
+		throw lastError;
 	}
 
 	before(() => {
